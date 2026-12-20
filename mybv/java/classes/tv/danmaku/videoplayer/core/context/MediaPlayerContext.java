@@ -392,7 +392,11 @@ public class MediaPlayerContext implements AudioManager.OnAudioFocusChangeListen
 
     /* JADX INFO: Access modifiers changed from: package-private */
     public void resetVideoView() {
+        IVideoView oldVideoView = this.mVideoView;
         setVideoView(null);
+        if (oldVideoView != null) {
+            oldVideoView.detachVideoView();
+        }
 
         setVideoView(getVideoViewInstance());
     }

@@ -212,11 +212,15 @@
 
     .line 68
     :pswitch_0
-    sget-object p2, Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;->ANDROID_PLAYER:Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;
+    sget-object p2, Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;->IJK_PLAYER:Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;
 
     iput-object p2, v0, Lcom/bilibili/lib/media/resource/PlayerCodecConfig;->a:Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;
 
-    const/4 p2, 0x4
+    const/4 p2, 0x1
+
+    iput-boolean p2, v0, Lcom/bilibili/lib/media/resource/PlayerCodecConfig;->c:Z
+
+    const/4 p2, 0x2
 
     .line 69
     invoke-direct {p0, p2, p2}, Lbl/xd;->a(II)V

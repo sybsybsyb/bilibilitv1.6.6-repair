@@ -99,12 +99,12 @@
     .prologue
     const/4 v2, 0x0
 
-    .line 79
+    .line 80
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/videoview/SurfaceVideoView;->mProxy:Ltv/danmaku/videoplayer/core/videoview/IVideoViewProxy;
 
     if-nez v0, :cond_d
 
-    .line 80
+    .line 81
     new-instance v0, Ljava/lang/IllegalStateException;
 
     const-string v1, "Proxy must be bind first!"
@@ -113,13 +113,13 @@
 
     throw v0
 
-    .line 82
+    .line 83
     :cond_d
     const/4 v0, 0x1
 
     invoke-virtual {p0, v0}, Ltv/danmaku/videoplayer/core/videoview/SurfaceVideoView;->setKeepScreenOn(Z)V
 
-    .line 83
+    .line 84
     invoke-virtual {p0}, Ltv/danmaku/videoplayer/core/videoview/SurfaceVideoView;->getHolder()Landroid/view/SurfaceHolder;
 
     move-result-object v0
@@ -128,18 +128,27 @@
 
     invoke-interface {v0, v1}, Landroid/view/SurfaceHolder;->addCallback(Landroid/view/SurfaceHolder$Callback;)V
 
-    .line 84
-    invoke-virtual {p0, v2}, Ltv/danmaku/videoplayer/core/videoview/SurfaceVideoView;->setFocusable(Z)V
-
     .line 85
-    invoke-virtual {p0, v2}, Ltv/danmaku/videoplayer/core/videoview/SurfaceVideoView;->setFocusableInTouchMode(Z)V
+    invoke-virtual {p0}, Ltv/danmaku/videoplayer/core/videoview/SurfaceVideoView;->getHolder()Landroid/view/SurfaceHolder;
+
+    move-result-object v0
+
+    const/4 v1, -0x1
+
+    invoke-interface {v0, v1}, Landroid/view/SurfaceHolder;->setFormat(I)V
 
     .line 86
+    invoke-virtual {p0, v2}, Ltv/danmaku/videoplayer/core/videoview/SurfaceVideoView;->setFocusable(Z)V
+
+    .line 87
+    invoke-virtual {p0, v2}, Ltv/danmaku/videoplayer/core/videoview/SurfaceVideoView;->setFocusableInTouchMode(Z)V
+
+    .line 88
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/videoview/SurfaceVideoView;->mProxy:Ltv/danmaku/videoplayer/core/videoview/IVideoViewProxy;
 
     invoke-interface {v0}, Ltv/danmaku/videoplayer/core/videoview/IVideoViewProxy;->onInitVideoView()V
 
-    .line 87
+    .line 89
     return-void
 .end method
 
@@ -154,10 +163,10 @@
 .end method
 
 .method public onBindDisplayTarget(Ltv/danmaku/ijk/media/player/IMediaPlayer;)V
-    .locals 1
+    .registers 3
 
     .prologue
-    .line 133
+    .line 134
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/videoview/SurfaceVideoView;->mSurfaceHolder:Landroid/view/SurfaceHolder;
 
     if-eqz v0, :cond_18
@@ -182,16 +191,20 @@
 
     if-nez v0, :cond_19
 
-    .line 137
+    .line 138
     :cond_18
     :goto_18
     return-void
 
-    .line 136
+    .line 137
     :cond_19
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/videoview/SurfaceVideoView;->mSurfaceHolder:Landroid/view/SurfaceHolder;
 
-    invoke-interface {p1, v0}, Ltv/danmaku/ijk/media/player/IMediaPlayer;->setDisplay(Landroid/view/SurfaceHolder;)V
+    invoke-interface {v0}, Landroid/view/SurfaceHolder;->getSurface()Landroid/view/Surface;
+
+    move-result-object v0
+
+    invoke-interface {p1, v0}, Ltv/danmaku/ijk/media/player/IMediaPlayer;->setSurface(Landroid/view/Surface;)V
 
     goto :goto_18
 .end method
@@ -317,29 +330,29 @@
 .end method
 
 .method public onReleaseSurface(Ltv/danmaku/ijk/media/player/IMediaPlayer;)V
-    .locals 1
+    .registers 3
     .annotation build Landroid/annotation/TargetApi;
         value = 0xe
     .end annotation
 
     .prologue
-    .line 142
+    .line 143
     if-eqz p1, :cond_6
 
-    .line 144
+    .line 145
     const/4 v0, 0x0
 
     :try_start_3
-    invoke-interface {p1, v0}, Ltv/danmaku/ijk/media/player/IMediaPlayer;->setDisplay(Landroid/view/SurfaceHolder;)V
+    invoke-interface {p1, v0}, Ltv/danmaku/ijk/media/player/IMediaPlayer;->setSurface(Landroid/view/Surface;)V
     :try_end_6
     .catch Ljava/lang/IllegalStateException; {:try_start_3 .. :try_end_6} :catch_7
 
-    .line 148
+    .line 149
     :cond_6
     :goto_6
     return-void
 
-    .line 145
+    .line 146
     :catch_7
     move-exception v0
 

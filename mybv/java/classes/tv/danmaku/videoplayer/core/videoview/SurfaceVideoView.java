@@ -3,6 +3,7 @@ package tv.danmaku.videoplayer.core.videoview;
 import android.annotation.TargetApi;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -81,6 +82,7 @@ public class SurfaceVideoView extends SurfaceView implements IVideoViewControlle
         }
         setKeepScreenOn(true);
         getHolder().addCallback(this.mSHCallback);
+        getHolder().setFormat(PixelFormat.OPAQUE);
         setFocusable(false);
         setFocusableInTouchMode(false);
         this.mProxy.onInitVideoView();
@@ -132,7 +134,7 @@ public class SurfaceVideoView extends SurfaceView implements IVideoViewControlle
         if (this.mSurfaceHolder == null || this.mSurfaceHolder.getSurface() == null || !this.mSurfaceHolder.getSurface().isValid()) {
             return;
         }
-        iMediaPlayer.setDisplay(this.mSurfaceHolder);
+        iMediaPlayer.setSurface(this.mSurfaceHolder.getSurface());
     }
 
     @Override // tv.danmaku.videoplayer.core.videoview.IVideoViewController
@@ -140,7 +142,7 @@ public class SurfaceVideoView extends SurfaceView implements IVideoViewControlle
     public void onReleaseSurface(IMediaPlayer iMediaPlayer) {
         if (iMediaPlayer != null) {
             try {
-                iMediaPlayer.setDisplay(null);
+                iMediaPlayer.setSurface(null);
             } catch (IllegalStateException unused) {
             }
         }

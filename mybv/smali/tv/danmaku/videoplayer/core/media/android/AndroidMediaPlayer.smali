@@ -162,29 +162,70 @@
 
 # virtual methods
 .method public getCurrentPosition()J
-    .locals 6
-    invoke-static {p0}, Lmybl/DashCompat;->handleGetPosition(Ljava/lang/Object;)J
+    .locals 4
+
+    invoke-static {p0}, Lmybl/DashCompat;->getCurrentPositionFallback(Ljava/lang/Object;)J
+
     move-result-wide v0
-    const-wide/16 v2, -0x1
-    cmp-long v4, v0, v2
-    if-eqz v4, :exo_not_active
+
+    const-wide/16 v2, 0x0
+
+    cmp-long v2, v0, v2
+
+    if-lez v2, :pos_platform
+
     return-wide v0
-    :exo_not_active
+
+    :pos_platform
+    .line 64
     iget-boolean v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mIsPrepared:Z
+
     if-eqz v0, :cond_0
+
+    .line 66
     :try_start_0
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
+
     invoke-virtual {v0}, Landroid/media/MediaPlayer;->getCurrentPosition()I
+
     move-result v0
     :try_end_0
     .catch Ljava/lang/IllegalStateException; {:try_start_0 .. :try_end_0} :catch_0
+
     int-to-long v0, v0
+
+    const-wide/16 v2, 0x0
+
+    cmp-long v2, v0, v2
+
+    if-gtz v2, :pos_fallback
+
     return-wide v0
+
+    :pos_fallback
+    invoke-static {p0}, Lmybl/DashCompat;->getCurrentPositionFallback(Ljava/lang/Object;)J
+
+    move-result-wide v0
+
+    const-wide/16 v2, 0x0
+
+    cmp-long v2, v0, v2
+
+    if-lez v2, :pos_return
+
+    const-wide/16 v0, 0x0
+
+    :pos_return
+    return-wide v0
+
     :catch_0
     const-wide/16 v0, 0x0
+
     return-wide v0
+
     :cond_0
     const-wide/16 v0, -0x1
+
     return-wide v0
 .end method
 
@@ -198,34 +239,59 @@
 .end method
 
 .method public getDuration()J
-    .locals 6
-    invoke-static {p0}, Lmybl/DashCompat;->handleGetDuration(Ljava/lang/Object;)J
-    move-result-wide v0
-    const-wide/16 v2, -0x1
-    cmp-long v4, v0, v2
-    if-eqz v4, :exo_not_active
-    return-wide v0
-    :exo_not_active
+    .locals 4
+
+    .line 78
     :try_start_0
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
+
     invoke-virtual {v0}, Landroid/media/MediaPlayer;->getDuration()I
+
     move-result v0
     :try_end_0
     .catch Ljava/lang/IllegalStateException; {:try_start_0 .. :try_end_0} :catch_0
+
     int-to-long v0, v0
+
+    const-wide/16 v2, 0x0
+
+    cmp-long v2, v0, v2
+
+    if-gtz v2, :duration_fallback
+
     return-wide v0
+
+    :duration_fallback
+    invoke-static {p0}, Lmybl/DashCompat;->getDurationMs(Ljava/lang/Object;)J
+
+    move-result-wide v0
+
+    return-wide v0
+
     :catch_0
     move-exception v0
+
+    .line 80
     sget-object v1, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->TAG:Ljava/lang/String;
+
     new-instance v2, Ljava/lang/StringBuilder;
+
     invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+
     const-string v3, "getDuration:"
+
     invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
     invoke-virtual {v2, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+
     invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
     move-result-object v0
+
     invoke-static {v1, v0}, Ltv/danmaku/android/log/BLog;->w(Ljava/lang/String;Ljava/lang/String;)V
+
     const-wide/16 v0, 0x0
+
     return-wide v0
 .end method
 
@@ -278,15 +344,15 @@
 .end method
 
 .method public getVideoHeight()I
-    .locals 2
-    invoke-static {p0}, Lmybl/DashCompat;->handleGetVideoHeight(Ljava/lang/Object;)I
-    move-result v0
-    if-gez v0, :exo_not_active
-    return v0
-    :exo_not_active
+    .locals 1
+
+    .line 87
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
+
     invoke-virtual {v0}, Landroid/media/MediaPlayer;->getVideoHeight()I
+
     move-result v0
+
     return v0
 .end method
 
@@ -307,39 +373,61 @@
 .end method
 
 .method public getVideoWidth()I
-    .locals 2
-    invoke-static {p0}, Lmybl/DashCompat;->handleGetVideoWidth(Ljava/lang/Object;)I
-    move-result v0
-    if-gez v0, :exo_not_active
-    return v0
-    :exo_not_active
+    .locals 1
+
+    .line 92
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
+
     invoke-virtual {v0}, Landroid/media/MediaPlayer;->getVideoWidth()I
+
     move-result v0
+
     return v0
 .end method
 
 .method public isPlaying()Z
-    .locals 2
-    invoke-static {p0}, Lmybl/DashCompat;->handleIsPlaying(Ljava/lang/Object;)I
-    move-result v0
-    if-ltz v0, :exo_not_active
-    if-nez v0, :exo_not_playing
-    const/4 v0, 0x1
-    return v0
-    :exo_not_playing
-    const/4 v0, 0x0
-    return v0
-    :exo_not_active
+    .locals 4
+
+    .line 108
     :try_start_0
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
+
     invoke-virtual {v0}, Landroid/media/MediaPlayer;->isPlaying()Z
+
     move-result v0
     :try_end_0
     .catch Ljava/lang/IllegalStateException; {:try_start_0 .. :try_end_0} :catch_0
+
     return v0
+
     :catch_0
+    move-exception v0
+
+    .line 110
+    sget-object v1, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->TAG:Ljava/lang/String;
+
+    new-instance v2, Ljava/lang/StringBuilder;
+
+    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v3, "isPlaying:"
+
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v0}, Ljava/lang/IllegalStateException;->getMessage()Ljava/lang/String;
+
+    move-result-object v0
+
+    invoke-virtual {v2, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v0
+
+    invoke-static {v1, v0}, Ltv/danmaku/android/log/BLog;->w(Ljava/lang/String;Ljava/lang/String;)V
+
     const/4 v0, 0x0
+
     return v0
 .end method
 
@@ -373,6 +461,8 @@
 .method public onCompletion(Landroid/media/MediaPlayer;)V
     .locals 0
 
+    invoke-static {p0}, Lmybl/DashCompat;->onVideoCompleted(Ljava/lang/Object;)V
+
     .line 344
     invoke-virtual {p0}, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->notifyOnCompletion()V
 
@@ -381,6 +471,8 @@
 
 .method public onError(Landroid/media/MediaPlayer;II)Z
     .locals 0
+
+    invoke-static {p0}, Lmybl/DashCompat;->onVideoError(Ljava/lang/Object;)V
 
     .line 349
     invoke-virtual {p0, p2, p3}, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->notifyOnError(II)Z
@@ -422,6 +514,8 @@
 .method public onSeekComplete(Landroid/media/MediaPlayer;)V
     .locals 0
 
+    invoke-static {p0}, Lmybl/DashCompat;->onVideoSeekComplete(Ljava/lang/Object;)V
+
     .line 365
     invoke-virtual {p0}, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->notifyOnSeekComplete()V
 
@@ -440,14 +534,20 @@
 .end method
 
 .method public pause()V
-    .locals 2
-    invoke-static {p0}, Lmybl/DashCompat;->handlePause(Ljava/lang/Object;)Z
-    move-result v0
-    if-eqz v0, :exo_not_active
-    return-void
-    :exo_not_active
+    .locals 1
+    .annotation system Ldalvik/annotation/Throws;
+        value = {
+            Ljava/lang/IllegalStateException;
+        }
+    .end annotation
+
+    .line 127
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
+
     invoke-virtual {v0}, Landroid/media/MediaPlayer;->pause()V
+
+    invoke-static {p0}, Lmybl/DashCompat;->onVideoPause(Ljava/lang/Object;)V
+
     return-void
 .end method
 
@@ -487,11 +587,6 @@
 .method public release()V
     .locals 2
 
-    invoke-static {p0}, Lmybl/DashCompat;->handleRelease(Ljava/lang/Object;)Z
-    move-result v0
-    if-eqz v0, :exo_not_active
-    return-void
-    :exo_not_active
     const-string v0, ""
 
     const-string v1, "player release()"
@@ -507,6 +602,8 @@
     return-void
 
     :cond_0
+    invoke-static {p0}, Lmybl/DashCompat;->onVideoRelease(Ljava/lang/Object;)V
+
     const/4 v0, 0x1
 
     .line 145
@@ -573,11 +670,8 @@
 .method public reset()V
     .locals 4
 
-    invoke-static {p0}, Lmybl/DashCompat;->handleReset(Ljava/lang/Object;)Z
-    move-result v0
-    if-eqz v0, :exo_not_active
-    return-void
-    :exo_not_active
+    invoke-static {p0}, Lmybl/DashCompat;->onVideoRelease(Ljava/lang/Object;)V
+
     const-string v0, ""
 
     const-string v1, "player reset()"
@@ -656,23 +750,36 @@
 
 .method public seekTo(J)V
     .locals 2
-    invoke-static {p0, p1, p2}, Lmybl/DashCompat;->handleSeek(Ljava/lang/Object;J)Z
-    move-result v0
-    if-eqz v0, :exo_not_active
-    return-void
-    :exo_not_active
-    iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
+    .annotation system Ldalvik/annotation/Throws;
+        value = {
+            Ljava/lang/IllegalStateException;
+        }
+    .end annotation
+
+    invoke-static {p0, p1, p2}, Lmybl/DashCompat;->onVideoSeek(Ljava/lang/Object;J)V
+
+    .line 195
     long-to-int p1, p1
+
     sget v0, Landroid/os/Build$VERSION;->SDK_INT:I
+
     const/16 v1, 0x1a
+
     if-lt v0, v1, :seek_closest
+
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
+
     invoke-virtual {v0, p1}, Landroid/media/MediaPlayer;->seekTo(I)V
+
     return-void
+
     :seek_closest
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
+
     const/4 v1, 0x2
+
     invoke-virtual {v0, p1, v1}, Landroid/media/MediaPlayer;->seekTo(II)V
+
     return-void
 .end method
 
@@ -1080,62 +1187,91 @@
 
 .method public setSurface(Landroid/view/Surface;)V
     .locals 2
-    invoke-static {p0, p1}, Lmybl/DashCompat;->onVideoSetSurface(Ljava/lang/Object;Landroid/view/Surface;)V
-    invoke-static {p0}, Lmybl/DashCompat;->isActive(Ljava/lang/Object;)Z
-    move-result v0
-    if-eqz v0, :exo_not_active
-    return-void
-    :exo_not_active
+
+    .line 275
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mInitLock:Ljava/lang/Object;
+
     monitor-enter v0
+
+    .line 276
     :try_start_0
     iget-boolean v1, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mIsReleased:Z
+
     if-nez v1, :cond_0
+
+    .line 277
     iget-object v1, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
+
     invoke-virtual {v1, p1}, Landroid/media/MediaPlayer;->setSurface(Landroid/view/Surface;)V
+
+    .line 279
     :cond_0
     monitor-exit v0
+
     return-void
+
     :catchall_0
     move-exception p1
+
     monitor-exit v0
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
     throw p1
 .end method
 
 .method public setVolume(FF)V
-    .locals 1
-    invoke-static {p0, p1, p2}, Lmybl/DashCompat;->handleSetVolume(Ljava/lang/Object;FF)Z
-    move-result v0
-    if-eqz v0, :exo_not_active
-    return-void
-    :exo_not_active
+    .locals 2
+
+    const-string v0, ""
+
+    const-string v1, "player setVolume()"
+
+    .line 189
+    invoke-static {v0, v1}, Ltv/danmaku/android/log/BLog;->i(Ljava/lang/String;Ljava/lang/String;)V
+
+    .line 190
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
+
     invoke-virtual {v0, p1, p2}, Landroid/media/MediaPlayer;->setVolume(FF)V
+
+    invoke-static {p0, p1, p2}, Lmybl/DashCompat;->onVideoVolume(Ljava/lang/Object;FF)V
+
     return-void
 .end method
 
 .method public start()V
-    .locals 2
-    invoke-static {p0}, Lmybl/DashCompat;->handleStart(Ljava/lang/Object;)Z
-    move-result v0
-    if-eqz v0, :exo_not_active
-    return-void
-    :exo_not_active
+    .locals 1
+    .annotation system Ldalvik/annotation/Throws;
+        value = {
+            Ljava/lang/IllegalStateException;
+        }
+    .end annotation
+
+    .line 117
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
+
     invoke-virtual {v0}, Landroid/media/MediaPlayer;->start()V
+
+    invoke-static {p0}, Lmybl/DashCompat;->onVideoStart(Ljava/lang/Object;)V
+
     return-void
 .end method
 
 .method public stop()V
-    .locals 2
-    invoke-static {p0}, Lmybl/DashCompat;->handleStop(Ljava/lang/Object;)Z
-    move-result v0
-    if-eqz v0, :exo_not_active
-    return-void
-    :exo_not_active
+    .locals 1
+    .annotation system Ldalvik/annotation/Throws;
+        value = {
+            Ljava/lang/IllegalStateException;
+        }
+    .end annotation
+
+    .line 122
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
+
     invoke-virtual {v0}, Landroid/media/MediaPlayer;->stop()V
+
+    invoke-static {p0}, Lmybl/DashCompat;->onVideoStop(Ljava/lang/Object;)V
+
     return-void
 .end method

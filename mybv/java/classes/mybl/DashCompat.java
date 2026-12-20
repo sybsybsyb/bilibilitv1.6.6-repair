@@ -2,75 +2,73 @@ package mybl;
 
 import android.content.Context;
 import android.media.AudioManager;
-import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
+import android.util.Base64;
+import android.view.Surface;
+
+import com.google.android.exoplayer2.C;
+import com.google.android.exoplayer2.DefaultRenderersFactory;
+import com.google.android.exoplayer2.MediaItem;
+import com.google.android.exoplayer2.PlaybackException;
+import com.google.android.exoplayer2.Player;
+import com.google.android.exoplayer2.SimpleExoPlayer;
+import com.google.android.exoplayer2.audio.AudioAttributes;
+import com.google.android.exoplayer2.source.MediaSource;
+import com.google.android.exoplayer2.source.dash.DashMediaSource;
+import com.google.android.exoplayer2.upstream.DataSource;
+import com.google.android.exoplayer2.upstream.DefaultDataSource;
+import com.google.android.exoplayer2.upstream.DefaultHttpDataSource;
+import com.google.android.exoplayer2.video.VideoSize;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Lets the Android platform MediaPlayer render Bilibili DASH streams.
+ * DASH playback bridge for the Android platform player path.
  *
- * The platform player cannot consume Bilibili's "ijkdash" placeholder or a DASH manifest.
- * Each DASH representation, however, is a self-contained fragmented MP4. The video m4s is fed
- * to the existing platform video player (hardware decoder -> SurfaceView -> TV picture engine),
- * while the separate AAC m4s is played by a companion platform audio player following transport
- * controls. HEVC is preferred when present, with AVC as the fallback.
+ * The TV's platform MediaPlayer cannot resolve Bilibili's ijkdash placeholder and, when handed a
+ * standalone DASH m4s, its seekTo is a no-op. ExoPlayer handles the DASH manifest, HEVC video and
+ * AAC audio with one clock, accurate seeking and A/V sync. Its MediaCodec video renderer writes
+ * directly to the existing SurfaceView, so the TV still receives a hardware YUV video layer.
  */
 public final class DashCompat {
-    private static final Map<Object, Companion> COMPANIONS = new WeakHashMap<>();
-    private static final long SYNC_INTERVAL_MS = 500L;
-    private static final long RESYNC_THRESHOLD_MS = 180L;
+    private static final Map<Object, Engine> ENGINES = new WeakHashMap<>();
+    private static final Map<Object, Surface> PENDING_SURFACES = new WeakHashMap<>();
+    private static final String USER_AGENT = "Bilibili Freedoooooom/MarkII";
 
     private DashCompat() {
     }
 
-    private static final class Companion {
+    private static final class Engine {
         final Object owner;
-        final MediaPlayer audio;
-        final MediaPlayer video;
-        final long dashDurationMs;
-        final Handler handler;
-        final Runnable syncTask;
-        boolean prepared;
-        boolean wantStart;
+        final Context context;
+        final SimpleExoPlayer player;
+        final int videoWidth;
+        final int videoHeight;
+        final int videoCodecId;
+        final long manifestDurationMs;
+        Surface surface;
+        boolean preparedNotified;
         boolean released;
-        long pendingSeekMs = -1L;
-        float leftVolume = 1.0f;
-        float rightVolume = 1.0f;
-        boolean clockRunning;
-        long clockBasePositionMs;
-        long clockBaseRealtimeMs;
-        long lastKnownPositionMs;
-        long lastForcedSeekRealtimeMs;
-        boolean syncScheduled;
-        boolean seeking;
-        long seekTargetMs;
-        long seekRequestedRealtimeMs;
 
-        Companion(Object owner, MediaPlayer player, MediaPlayer video, long dashDurationMs) {
+        Engine(Object owner, Context context, SimpleExoPlayer player, int width, int height,
+               int codecId, long durationMs) {
             this.owner = owner;
-            this.audio = player;
-            this.video = video;
-            this.dashDurationMs = dashDurationMs;
-            this.handler = new Handler(Looper.getMainLooper());
-            this.syncTask = new Runnable() {
-                @Override
-                public void run() {
-                    synchronized (Companion.this) {
-                        syncScheduled = false;
-                    }
-                    syncNow(Companion.this.owner);
-                }
-            };
+            this.context = context;
+            this.player = player;
+            this.videoWidth = width;
+            this.videoHeight = height;
+            this.videoCodecId = codecId;
+            this.manifestDurationMs = durationMs;
         }
     }
 
@@ -102,184 +100,197 @@ public final class DashCompat {
     }
 
     private static String url(JSONObject track) {
-        String u = string(track, "base_url");
-        if (u.isEmpty()) {
-            u = string(track, "baseUrl");
+        String value = string(track, "base_url");
+        if (value.isEmpty()) {
+            value = string(track, "baseUrl");
         }
-        return u;
+        return value;
     }
 
-    /**
-     * Selects the highest usable quality, preferring HEVC (codecid 12) over AVC (codecid 7)
-     * within that quality. AV1 is deliberately not selected because this TV has no AV1 decoder.
-     */
-    private static String pickVideo(JSONObject dash) {
-        JSONArray videos = dash.optJSONArray("video");
-        if (videos == null) {
-            return "";
+    private static String initRange(JSONObject track) {
+        Object base = track.opt("SegmentBase");
+        if (!(base instanceof JSONObject)) {
+            base = track.opt("segment_base");
         }
-        String bestHevc = "";
-        String bestAvc = "";
-        int bestHevcQuality = -1;
-        int bestAvcQuality = -1;
-        for (int i = 0; i < videos.length(); i++) {
+        if (base instanceof JSONObject) {
+            JSONObject obj = (JSONObject) base;
+            String value = string(obj, "Initialization");
+            if (value.isEmpty()) {
+                value = string(obj, "initialization");
+            }
+            return value;
+        }
+        return "";
+    }
+
+    private static String indexRange(JSONObject track) {
+        Object base = track.opt("SegmentBase");
+        if (!(base instanceof JSONObject)) {
+            base = track.opt("segment_base");
+        }
+        if (base instanceof JSONObject) {
+            JSONObject obj = (JSONObject) base;
+            String value = string(obj, "indexRange");
+            if (value.isEmpty()) {
+                value = string(obj, "index_range");
+            }
+            return value;
+        }
+        return "";
+    }
+
+    /** Highest quality among hardware codecs on this TV; within a quality HEVC wins over AVC. */
+    private static JSONObject pickVideo(JSONArray videos) {
+        JSONObject bestHevc = null;
+        JSONObject bestAvc = null;
+        int hevcQuality = -1;
+        int avcQuality = -1;
+        for (int i = 0; videos != null && i < videos.length(); i++) {
             JSONObject track = videos.optJSONObject(i);
-            if (track == null) {
+            if (track == null || url(track).isEmpty()) {
                 continue;
             }
-            String u = url(track);
-            if (u.isEmpty()) {
-                continue;
-            }
-            int codecId = track.optInt("codecid", track.optInt("codec_id", -1));
+            int codec = track.optInt("codecid", track.optInt("codec_id", -1));
             int quality = track.optInt("id", 0);
-            if (codecId == 12) {
-                if (quality >= bestHevcQuality) {
-                    bestHevcQuality = quality;
-                    bestHevc = u;
-                }
-            } else if (codecId == 7) {
-                if (quality >= bestAvcQuality) {
-                    bestAvcQuality = quality;
-                    bestAvc = u;
-                }
+            if (codec == 12 && quality >= hevcQuality) {
+                hevcQuality = quality;
+                bestHevc = track;
+            } else if (codec == 7 && quality >= avcQuality) {
+                avcQuality = quality;
+                bestAvc = track;
             }
         }
-        if (!bestHevc.isEmpty() && bestHevcQuality >= bestAvcQuality) {
+        if (bestHevc != null && (bestAvc == null || hevcQuality >= avcQuality)) {
             return bestHevc;
         }
-        return !bestHevc.isEmpty() && bestAvc.isEmpty() ? bestHevc : bestAvc;
+        return bestAvc;
     }
 
-    private static String pickAudio(JSONObject dash) {
-        JSONArray audios = dash.optJSONArray("audio");
-        if (audios == null) {
-            return "";
-        }
-        String best = "";
+    private static JSONObject pickAudio(JSONArray audios) {
+        JSONObject best = null;
         int bestId = -1;
-        for (int i = 0; i < audios.length(); i++) {
+        for (int i = 0; audios != null && i < audios.length(); i++) {
             JSONObject track = audios.optJSONObject(i);
-            if (track == null) {
-                continue;
-            }
-            String u = url(track);
-            if (u.isEmpty()) {
+            if (track == null || url(track).isEmpty()) {
                 continue;
             }
             String mime = string(track, "mimeType");
             if (mime.isEmpty()) {
                 mime = string(track, "mime_type");
             }
+            String codecs = string(track, "codecs");
             if (!mime.isEmpty() && !mime.contains("audio/mp4")) {
                 continue;
             }
-            String codecs = string(track, "codecs");
             if (!codecs.isEmpty() && !codecs.startsWith("mp4a")) {
                 continue;
             }
             int id = track.optInt("id", 0);
             if (id > bestId) {
                 bestId = id;
-                best = u;
+                best = track;
             }
         }
         return best;
     }
 
+    private static String xml(String value) {
+        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("\"", "&quot;").replace("'", "&apos;");
+    }
+
+    private static int bandwidth(JSONObject track, int fallback) {
+        int value = track.optInt("bandwidth", 0);
+        if (value <= 0) {
+            value = track.optInt("bandWidth", fallback);
+        }
+        return Math.max(1, value);
+    }
+
+    /** Builds a two-representation on-demand DASH manifest from Bilibili's playurl metadata. */
+    private static String buildMpd(JSONObject dash, JSONObject video, JSONObject audio,
+                                   long durationMs, String selectedVideoCodecs) {
+        StringBuilder x = new StringBuilder(2048);
+        x.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+        x.append("<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" ");
+        x.append("profiles=\"urn:mpeg:dash:profile:isoff-on-demand:2011\" type=\"static\" ");
+        x.append("mediaPresentationDuration=\"PT").append(Math.max(1L, durationMs)).append("MS\" ");
+        x.append("minBufferTime=\"PT1.5S\"><Period id=\"0\" start=\"PT0S\">");
+        x.append("<AdaptationSet id=\"0\" contentType=\"video\" mimeType=\"video/mp4\" ");
+        x.append("segmentAlignment=\"true\" startWithSAP=\"1\">");
+        x.append("<Representation id=\"").append(xml(string(video, "id"))).append("\" ");
+        x.append("bandwidth=\"").append(bandwidth(video, 2000000)).append("\" ");
+        String codecs = string(video, "codecs");
+        if (codecs.isEmpty()) {
+            codecs = selectedVideoCodecs;
+        }
+        x.append("codecs=\"").append(xml(codecs)).append("\" ");
+        x.append("width=\"").append(video.optInt("width", 1920)).append("\" ");
+        x.append("height=\"").append(video.optInt("height", 1080)).append("\">");
+        x.append("<BaseURL>").append(xml(url(video))).append("</BaseURL>");
+        appendSegmentBase(x, video);
+        x.append("</Representation></AdaptationSet>");
+        if (audio != null) {
+            x.append("<AdaptationSet id=\"1\" contentType=\"audio\" mimeType=\"audio/mp4\" ");
+            x.append("lang=\"und\" segmentAlignment=\"true\" startWithSAP=\"1\">");
+            x.append("<Representation id=\"").append(xml(string(audio, "id"))).append("\" ");
+            x.append("bandwidth=\"").append(bandwidth(audio, 192000)).append("\" codecs=\"");
+            String acodecs = string(audio, "codecs");
+            if (acodecs.isEmpty()) {
+                acodecs = "mp4a.40.2";
+            }
+            x.append(xml(acodecs)).append("\" audioSamplingRate=\"48000\">");
+            x.append("<BaseURL>").append(xml(url(audio))).append("</BaseURL>");
+            appendSegmentBase(x, audio);
+            x.append("</Representation></AdaptationSet>");
+        }
+        x.append("</Period></MPD>");
+        return x.toString();
+    }
+
+    private static void appendSegmentBase(StringBuilder x, JSONObject track) {
+        String init = initRange(track);
+        String index = indexRange(track);
+        if (!init.isEmpty() && !index.isEmpty()) {
+            x.append("<SegmentBase indexRange=\"").append(xml(index)).append("\">");
+            x.append("<Initialization range=\"").append(xml(init)).append("\"/></SegmentBase>");
+        }
+    }
+
     private static Map<String, String> headers() {
         Map<String, String> headers = new HashMap<>();
-        headers.put("User-Agent", "Bilibili Freedoooooom/MarkII");
+        headers.put("User-Agent", USER_AGENT);
         headers.put("Referer", "https://www.bilibili.com");
         headers.put("Origin", "https://www.bilibili.com");
         return headers;
     }
 
-    private static void releaseCompanion(Object owner) {
-        final Companion companion;
-        synchronized (COMPANIONS) {
-            companion = COMPANIONS.remove(owner);
-        }
-        if (companion == null) {
-            return;
-        }
-        synchronized (companion) {
-            if (companion.released) {
-                return;
-            }
-            companion.released = true;
-            companion.prepared = false;
-            companion.wantStart = false;
-            companion.clockRunning = false;
-            companion.syncScheduled = false;
-            try {
-                companion.handler.removeCallbacks(companion.syncTask);
-            } catch (Throwable ignored) {
-            }
-            try {
-                companion.audio.reset();
-            } catch (Throwable ignored) {
-            }
-            try {
-                companion.audio.release();
-            } catch (Throwable ignored) {
-            }
-        }
-    }
-
-    private static void prepareAudio(Object owner, Context context, String audioUrl, MediaPlayer videoPlayer, long dashDurationMs) {
+    private static void notifyOwner(Object owner, String method, Class<?>[] types, Object... args) {
         try {
-            final Companion companion = new Companion(owner, new MediaPlayer(), videoPlayer, dashDurationMs);
-            synchronized (COMPANIONS) {
-                COMPANIONS.put(owner, companion);
+            Class<?> cls = owner.getClass();
+            Method m = null;
+            while (cls != null && m == null) {
+                try {
+                    m = cls.getDeclaredMethod(method, types);
+                } catch (NoSuchMethodException e) {
+                    cls = cls.getSuperclass();
+                }
             }
-            companion.audio.setAudioStreamType(AudioManager.STREAM_MUSIC);
-            companion.audio.setDataSource(context, Uri.parse(audioUrl), headers());
-            companion.audio.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
-                @Override
-                public void onPrepared(MediaPlayer mp) {
-                    synchronized (companion) {
-                        if (companion.released) {
-                            return;
-                        }
-                        companion.prepared = true;
-                        try {
-                            mp.setVolume(companion.leftVolume, companion.rightVolume);
-                            if (companion.pendingSeekMs >= 0L) {
-                                mp.seekTo((int) companion.pendingSeekMs);
-                                companion.pendingSeekMs = -1L;
-                            }
-                            if (companion.wantStart && !companion.seeking) {
-                                long videoPosition = videoPosition(companion);
-                                if (videoPosition > 100L) {
-                                    mp.seekTo((int) videoPosition);
-                                }
-                                mp.start();
-                                scheduleSync(companion);
-                            }
-                        } catch (Throwable ignored) {
-                        }
-                    }
-                }
-            });
-            companion.audio.setOnErrorListener(new MediaPlayer.OnErrorListener() {
-                @Override
-                public boolean onError(MediaPlayer mp, int what, int extra) {
-                    synchronized (companion) {
-                        companion.prepared = false;
-                        companion.wantStart = false;
-                    }
-                    return true;
-                }
-            });
-            companion.audio.prepareAsync();
+            if (m != null) {
+                m.setAccessible(true);
+                m.invoke(owner, args);
+            }
         } catch (Throwable ignored) {
         }
     }
 
+    private static void notifyError(Engine e, int extra) {
+        notifyOwner(e.owner, "notifyOnError", new Class<?>[]{int.class, int.class}, 1, extra);
+    }
+
     /**
-     * Called by AndroidCommander in place of the platform player's data source.
-     * Returns the real video representation URL, or null when this is not a DASH request.
+     * Initializes the DASH engine. Returns a non-null token when ExoPlayer has taken ownership;
+     * AndroidCommander then returns without invoking the platform MediaPlayer data source.
      */
     public static Uri prepare(Object owner, Context context, Object videoParams) {
         try {
@@ -289,364 +300,305 @@ public final class DashCompat {
                 return null;
             }
             JSONObject dash = (JSONObject) dashValue;
-            String videoUrl = pickVideo(dash);
-            if (videoUrl.isEmpty()) {
+            JSONObject video = pickVideo(dash.optJSONArray("video"));
+            if (video == null) {
                 return null;
             }
-            releaseCompanion(owner);
-            long dashDurationMs = 0L;
-            try {
-                dashDurationMs = dash.optLong("duration", 0L) * 1000L;
-            } catch (Throwable ignored) {
+            JSONObject audio = pickAudio(dash.optJSONArray("audio"));
+            long durationMs = dash.optLong("duration", 0L) * 1000L;
+            int codecId = video.optInt("codecid", video.optInt("codec_id", 7));
+            String codecs = codecId == 12 ? "hvc1.1.6.L150.90" : "avc1.640032";
+            String mpd = buildMpd(dash, video, audio, durationMs, codecs);
+            String manifestUri = "data:application/dash+xml;base64,"
+                    + Base64.encodeToString(mpd.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+            releaseEngine(owner);
+            DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+                    .setUserAgent(USER_AGENT)
+                    .setDefaultRequestProperties(headers())
+                    .setAllowCrossProtocolRedirects(true);
+            DataSource.Factory data = new DefaultDataSource.Factory(context, http);
+            DefaultRenderersFactory renderers = new DefaultRenderersFactory(context)
+                    .setEnableDecoderFallback(true);
+            SimpleExoPlayer player = new SimpleExoPlayer.Builder(context, renderers)
+                    .setLooper(Looper.getMainLooper())
+                    .setAudioAttributes(AudioAttributes.DEFAULT, true)
+                    .build();
+            final Engine engine = new Engine(owner, context, player,
+                    video.optInt("width", 1920), video.optInt("height", 1080), codecId, durationMs);
+            synchronized (ENGINES) {
+                ENGINES.put(owner, engine);
             }
-            MediaPlayer videoPlayer = null;
-            Object nativeVideo = field(owner, "mMediaPlayer");
-            if (nativeVideo instanceof MediaPlayer) {
-                videoPlayer = (MediaPlayer) nativeVideo;
+            Surface pending;
+            synchronized (PENDING_SURFACES) {
+                pending = PENDING_SURFACES.get(owner);
+                PENDING_SURFACES.remove(owner);
             }
-            String audioUrl = pickAudio(dash);
-            if (!audioUrl.isEmpty()) {
-                prepareAudio(owner, context, audioUrl, videoPlayer, dashDurationMs);
+            if (pending != null && pending.isValid()) {
+                engine.surface = pending;
+                player.setVideoSurface(pending);
             }
-            return Uri.parse(videoUrl);
-        } catch (Throwable ignored) {
+            player.addListener(new Player.Listener() {
+                @Override
+                public void onPlaybackStateChanged(int state) {
+                    if (engine.released) {
+                        return;
+                    }
+                    if (state == Player.STATE_READY) {
+                        if (!engine.preparedNotified) {
+                            engine.preparedNotified = true;
+                            notifyOwner(engine.owner, "notifyOnVideoSizeChanged",
+                                    new Class<?>[]{int.class, int.class, int.class, int.class},
+                                    engine.videoWidth, engine.videoHeight, 1, 1);
+                            notifyOwner(engine.owner, "notifyOnPrepared", new Class<?>[0]);
+                        }
+                    } else if (state == Player.STATE_BUFFERING) {
+                        notifyOwner(engine.owner, "notifyOnInfo",
+                                new Class<?>[]{int.class, int.class, long.class},
+                                701, 0, android.os.SystemClock.elapsedRealtime());
+                    } else if (state == Player.STATE_ENDED) {
+                        notifyOwner(engine.owner, "notifyOnCompletion", new Class<?>[0]);
+                    }
+                }
+
+                @Override
+                public void onIsPlayingChanged(boolean isPlaying) {
+                    if (!isPlaying && !engine.released) {
+                        notifyOwner(engine.owner, "notifyOnInfo",
+                                new Class<?>[]{int.class, int.class, long.class},
+                                702, 0, android.os.SystemClock.elapsedRealtime());
+                    }
+                }
+
+                @Override
+                public void onPlayerError(PlaybackException error) {
+                    if (!engine.released) {
+                        notifyError(engine, error == null ? -1 : error.errorCode);
+                    }
+                }
+
+                @Override
+                public void onVideoSizeChanged(VideoSize size) {
+                    if (!engine.released && size != null && size.width > 0 && size.height > 0) {
+                        notifyOwner(engine.owner, "notifyOnVideoSizeChanged",
+                                new Class<?>[]{int.class, int.class, int.class, int.class},
+                                size.width, size.height, 1, 1);
+                    }
+                }
+
+                @Override
+                public void onSeekProcessed() {
+                    if (!engine.released) {
+                        notifyOwner(engine.owner, "notifyOnSeekComplete", new Class<?>[0]);
+                    }
+                }
+
+                @Override
+                public void onRenderedFirstFrame() {
+                    if (!engine.released) {
+                        notifyOwner(engine.owner, "notifyOnInfo",
+                                new Class<?>[]{int.class, int.class, long.class},
+                                3, 0, android.os.SystemClock.elapsedRealtime());
+                    }
+                }
+            });
+            MediaSource source = new DashMediaSource.Factory(data).createMediaSource(MediaItem.fromUri(manifestUri));
+            player.setMediaSource(source);
+            player.prepare();
+            return Uri.parse("exodash://ready");
+        } catch (Throwable error) {
+            releaseEngine(owner);
             return null;
         }
     }
 
-    private static Companion companion(Object owner) {
-        synchronized (COMPANIONS) {
-            return COMPANIONS.get(owner);
+    private static Engine engine(Object owner) {
+        synchronized (ENGINES) {
+            return ENGINES.get(owner);
         }
     }
 
-    private static long videoPosition(Companion c) {
-        if (c.video == null) {
-            return -1L;
-        }
-        try {
-            int position = c.video.getCurrentPosition();
-            return position < 0 ? -1L : position;
-        } catch (Throwable ignored) {
-            return -1L;
-        }
+    public static boolean isActive(Object owner) {
+        return engine(owner) != null;
     }
 
-    private static long clockPositionLocked(Companion c) {
-        long position = c.lastKnownPositionMs;
-        if (c.clockRunning) {
-            position = c.clockBasePositionMs + Math.max(0L, SystemClock.elapsedRealtime() - c.clockBaseRealtimeMs);
-        }
-        if (c.dashDurationMs > 0L && position > c.dashDurationMs) {
-            position = c.dashDurationMs;
-        }
-        return Math.max(0L, position);
-    }
-
-    private static void scheduleSync(Companion c) {
-        if (c.released || c.video == null || c.syncScheduled) {
-            return;
-        }
-        c.syncScheduled = true;
-        c.handler.postDelayed(c.syncTask, SYNC_INTERVAL_MS);
-    }
-
-    private static void stopSync(Companion c) {
-        c.syncScheduled = false;
-        try {
-            c.handler.removeCallbacks(c.syncTask);
-        } catch (Throwable ignored) {
-        }
-    }
-
-    /**
-     * Periodic video-master/audio-follower correction. Platform MediaPlayer instances have
-     * independent clocks; without this loop the AAC track slowly drifts away from the HEVC track
-     * (or starts late while audio is still preparing). We never seek the video during correction.
-     */
-    private static void syncNow(Object owner) {
-        Companion c = companion(owner);
-        if (c == null) {
-            return;
-        }
-        synchronized (c) {
-            if (c.released || !c.wantStart || c.video == null) {
-                return;
-            }
-            if (c.seeking) {
-                long now = SystemClock.elapsedRealtime();
-                if (now - c.seekRequestedRealtimeMs > 2500L) {
-                    // Some platform codecs omit the seek-complete callback. Do not leave audio
-                    // paused forever; adopt the actual video position and resume the servo.
-                    c.seeking = false;
-                    long actual = videoPosition(c);
-                    if (actual >= 0L) {
-                        c.lastKnownPositionMs = actual;
-                        c.clockBasePositionMs = actual;
-                        c.clockBaseRealtimeMs = now;
-                        if (c.prepared) {
-                            c.lastForcedSeekRealtimeMs = now;
-                            c.audio.seekTo((int) Math.max(0L, actual));
-                            if (c.wantStart && !c.audio.isPlaying()) {
-                                c.audio.start();
-                            }
-                        }
-                    }
-                }
-                scheduleSync(c);
-                return;
-            }
+    public static void onVideoSetSurface(Object owner, Surface surface) {
+        Engine e = engine(owner);
+        if (e != null) {
+            e.surface = surface;
             try {
-                if (!c.video.isPlaying()) {
-                    // Buffering/stalled video: freeze companion audio instead of letting it run ahead.
-                    if (c.prepared && c.audio.isPlaying()) {
-                        c.audio.pause();
-                    }
-                    c.lastKnownPositionMs = clockPositionLocked(c);
-                    c.clockBasePositionMs = c.lastKnownPositionMs;
-                    c.clockBaseRealtimeMs = SystemClock.elapsedRealtime();
-                    c.clockRunning = false;
-                    scheduleSync(c);
-                    return;
-                }
-                long videoPos = videoPosition(c);
-                if (videoPos >= 0L) {
-                    c.lastKnownPositionMs = videoPos;
-                    c.clockBasePositionMs = videoPos;
-                    c.clockBaseRealtimeMs = SystemClock.elapsedRealtime();
-                    c.clockRunning = true;
-                }
-                if (c.prepared) {
-                    boolean audioPlaying = c.audio.isPlaying();
-                    if (!audioPlaying) {
-                        if (videoPos < 0L || c.dashDurationMs <= 0L || videoPos < c.dashDurationMs - 500L) {
-                            c.audio.start();
-                            audioPlaying = true;
-                        }
-                    }
-                    if (audioPlaying && videoPos >= 0L) {
-                        long audioPos = c.audio.getCurrentPosition();
-                        long drift = videoPos - audioPos;
-                        long now = SystemClock.elapsedRealtime();
-                        if (Math.abs(drift) >= RESYNC_THRESHOLD_MS
-                                && (now - c.lastForcedSeekRealtimeMs) >= 1500L) {
-                            c.lastForcedSeekRealtimeMs = now;
-                            c.audio.seekTo((int) Math.max(0L, videoPos));
-                        }
-                    }
+                if (surface != null && surface.isValid()) {
+                    e.player.setVideoSurface(surface);
+                } else {
+                    e.player.clearVideoSurface();
                 }
             } catch (Throwable ignored) {
             }
-            scheduleSync(c);
+        } else if (surface != null) {
+            synchronized (PENDING_SURFACES) {
+                PENDING_SURFACES.put(owner, surface);
+            }
+        } else {
+            synchronized (PENDING_SURFACES) {
+                PENDING_SURFACES.remove(owner);
+            }
         }
     }
 
-    /** Total duration supplied by DASH metadata when the platform reports an invalid value. */
-    public static long getDurationMs(Object owner) {
-        Companion c = companion(owner);
-        return c == null ? 0L : c.dashDurationMs;
+    public static boolean handleStart(Object owner) {
+        Engine e = engine(owner);
+        if (e == null) {
+            return false;
+        }
+        try {
+            e.player.setPlayWhenReady(true);
+        } catch (Throwable ignored) {
+        }
+        return true;
     }
 
-    /** Monotonic fallback clock for progress display if the platform stops reporting position. */
-    public static long getCurrentPositionFallback(Object owner) {
-        Companion c = companion(owner);
-        if (c == null) {
+    public static boolean handlePause(Object owner) {
+        Engine e = engine(owner);
+        if (e == null) {
+            return false;
+        }
+        try {
+            e.player.setPlayWhenReady(false);
+        } catch (Throwable ignored) {
+        }
+        return true;
+    }
+
+    public static boolean handleSeek(Object owner, long positionMs) {
+        Engine e = engine(owner);
+        if (e == null) {
+            return false;
+        }
+        try {
+            e.player.seekTo(Math.max(0L, positionMs));
+        } catch (Throwable ignored) {
+        }
+        return true;
+    }
+
+    public static boolean handleStop(Object owner) {
+        Engine e = engine(owner);
+        if (e == null) {
+            return false;
+        }
+        try {
+            e.player.stop();
+        } catch (Throwable ignored) {
+        }
+        return true;
+    }
+
+    /** Returns -1 when Exo is not active, otherwise 0 (not playing) or 1 (playing). */
+    public static int handleIsPlaying(Object owner) {
+        Engine e = engine(owner);
+        if (e == null) {
+            return -1;
+        }
+        return (e.player.getPlaybackState() == Player.STATE_READY && e.player.getPlayWhenReady()) ? 1 : 0;
+    }
+
+    /** Returns -1 when Exo is not active. */
+    public static long handleGetDuration(Object owner) {
+        Engine e = engine(owner);
+        if (e == null) {
             return -1L;
         }
-        synchronized (c) {
-            if (c.released) {
-                return -1L;
-            }
-            long pos = clockPositionLocked(c);
-            return c.clockRunning || c.lastKnownPositionMs > 0L ? pos : -1L;
+        long value = C.TIME_UNSET;
+        try {
+            value = e.player.getDuration();
+        } catch (Throwable ignored) {
         }
+        if (value <= 0L || value == C.TIME_UNSET || value > 24L * 3600L * 1000L) {
+            value = e.manifestDurationMs;
+        }
+        return value;
     }
 
-    public static void onVideoStart(Object owner) {
-        Companion c = companion(owner);
-        if (c == null) {
+    /** Returns -1 when Exo is not active. */
+    public static long handleGetPosition(Object owner) {
+        Engine e = engine(owner);
+        if (e == null) {
+            return -1L;
+        }
+        long value = 0L;
+        try {
+            value = e.player.getCurrentPosition();
+        } catch (Throwable ignored) {
+        }
+        return Math.max(0L, value);
+    }
+
+    /** Returns -1 when Exo is not active. */
+    public static int handleGetVideoWidth(Object owner) {
+        Engine e = engine(owner);
+        if (e == null) {
+            return -1;
+        }
+        return e.videoWidth;
+    }
+
+    /** Returns -1 when Exo is not active. */
+    public static int handleGetVideoHeight(Object owner) {
+        Engine e = engine(owner);
+        if (e == null) {
+            return -1;
+        }
+        return e.videoHeight;
+    }
+
+    public static boolean handleSetVolume(Object owner, float left, float right) {
+        Engine e = engine(owner);
+        if (e == null) {
+            return false;
+        }
+        try {
+            e.player.setVolume(Math.max(0.0f, Math.min(1.0f, Math.max(left, right))));
+        } catch (Throwable ignored) {
+        }
+        return true;
+    }
+
+    public static boolean handleReset(Object owner) {
+        Engine e = engine(owner);
+        if (e == null) {
+            return false;
+        }
+        releaseEngine(owner);
+        return true;
+    }
+
+    public static boolean handleRelease(Object owner) {
+        Engine e = engine(owner);
+        if (e == null) {
+            return false;
+        }
+        releaseEngine(owner);
+        return true;
+    }
+
+    private static void releaseEngine(Object owner) {
+        final Engine e;
+        synchronized (ENGINES) {
+            e = ENGINES.remove(owner);
+        }
+        synchronized (PENDING_SURFACES) {
+            PENDING_SURFACES.remove(owner);
+        }
+        if (e == null) {
             return;
         }
-        synchronized (c) {
-            if (c.released) {
-                return;
-            }
-            c.wantStart = true;
-            long now = SystemClock.elapsedRealtime();
-            c.clockBasePositionMs = c.lastKnownPositionMs;
-            c.clockBaseRealtimeMs = now;
-            c.clockRunning = true;
-            if (c.prepared && !c.seeking) {
-                try {
-                    long videoPos = videoPosition(c);
-                    if (videoPos >= 0L && Math.abs(videoPos - c.audio.getCurrentPosition()) > 40L) {
-                        c.audio.seekTo((int) videoPos);
-                    }
-                    if (!c.audio.isPlaying()) {
-                        c.audio.start();
-                    }
-                } catch (Throwable ignored) {
-                }
-            }
-            scheduleSync(c);
+        e.released = true;
+        try {
+            e.player.clearVideoSurface();
+        } catch (Throwable ignored) {
         }
-    }
-
-    public static void onVideoPause(Object owner) {
-        Companion c = companion(owner);
-        if (c == null) {
-            return;
+        try {
+            e.player.release();
+        } catch (Throwable ignored) {
         }
-        synchronized (c) {
-            c.wantStart = false;
-            c.lastKnownPositionMs = clockPositionLocked(c);
-            c.clockRunning = false;
-            stopSync(c);
-            if (!c.released && c.prepared) {
-                try {
-                    if (c.audio.isPlaying()) {
-                        c.audio.pause();
-                    }
-                } catch (Throwable ignored) {
-                }
-            }
-        }
-    }
-
-    public static void onVideoStop(Object owner) {
-        Companion c = companion(owner);
-        if (c == null) {
-            return;
-        }
-        synchronized (c) {
-            c.wantStart = false;
-            c.seeking = false;
-            c.lastKnownPositionMs = 0L;
-            c.clockBasePositionMs = 0L;
-            c.clockRunning = false;
-            stopSync(c);
-            if (!c.released && c.prepared) {
-                try {
-                    if (c.audio.isPlaying()) {
-                        c.audio.pause();
-                    }
-                } catch (Throwable ignored) {
-                }
-                try {
-                    c.audio.seekTo(0);
-                } catch (Throwable ignored) {
-                }
-            } else {
-                c.pendingSeekMs = 0L;
-            }
-        }
-    }
-
-    public static void onVideoSeek(Object owner, long positionMs) {
-        Companion c = companion(owner);
-        if (c == null) {
-            return;
-        }
-        synchronized (c) {
-            if (c.released) {
-                return;
-            }
-            long target = Math.max(0L, positionMs);
-            c.lastKnownPositionMs = target;
-            c.clockBasePositionMs = target;
-            c.clockBaseRealtimeMs = SystemClock.elapsedRealtime();
-            c.lastForcedSeekRealtimeMs = 0L;
-            c.seeking = true;
-            c.seekTargetMs = target;
-            c.seekRequestedRealtimeMs = SystemClock.elapsedRealtime();
-            // Do not seek audio independently while video is locating its new sync sample.
-            // onVideoSeekComplete will align AAC to the actual video landing position.
-            if (c.prepared) {
-                try {
-                    if (c.audio.isPlaying()) {
-                        c.audio.pause();
-                    }
-                } catch (Throwable ignored) {
-                }
-            } else {
-                c.pendingSeekMs = target;
-            }
-        }
-    }
-
-    public static void onVideoVolume(Object owner, float left, float right) {
-        Companion c = companion(owner);
-        if (c == null) {
-            return;
-        }
-        synchronized (c) {
-            c.leftVolume = left;
-            c.rightVolume = right;
-            if (!c.released) {
-                try {
-                    c.audio.setVolume(left, right);
-                } catch (Throwable ignored) {
-                }
-            }
-        }
-    }
-
-    public static void onVideoCompleted(Object owner) {
-        Companion c = companion(owner);
-        if (c == null) {
-            return;
-        }
-        synchronized (c) {
-            c.wantStart = false;
-            c.seeking = false;
-            c.lastKnownPositionMs = c.dashDurationMs > 0L ? c.dashDurationMs : clockPositionLocked(c);
-            c.clockRunning = false;
-            stopSync(c);
-            if (!c.released && c.prepared) {
-                try {
-                    if (c.audio.isPlaying()) {
-                        c.audio.pause();
-                    }
-                } catch (Throwable ignored) {
-                }
-            }
-        }
-    }
-
-    public static void onVideoSeekComplete(Object owner) {
-        Companion c = companion(owner);
-        if (c == null) {
-            return;
-        }
-        synchronized (c) {
-            if (c.released) {
-                return;
-            }
-            c.seeking = false;
-            long videoPos = videoPosition(c);
-            long actualPos = videoPos >= 0L ? videoPos : c.seekTargetMs;
-            c.lastKnownPositionMs = actualPos;
-            c.clockBasePositionMs = actualPos;
-            c.clockBaseRealtimeMs = SystemClock.elapsedRealtime();
-            if (c.prepared) {
-                try {
-                    c.lastForcedSeekRealtimeMs = SystemClock.elapsedRealtime();
-                    c.audio.seekTo((int) Math.max(0L, actualPos));
-                    if (c.wantStart && !c.audio.isPlaying()) {
-                        c.audio.start();
-                    }
-                } catch (Throwable ignored) {
-                }
-            }
-            scheduleSync(c);
-        }
-    }
-
-    public static void onVideoError(Object owner) {
-        releaseCompanion(owner);
-    }
-
-    public static void onVideoRelease(Object owner) {
-        releaseCompanion(owner);
     }
 }

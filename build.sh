@@ -1,4 +1,7 @@
-case "$1" in
+#!/bin/bash
+set -euo pipefail
+
+case "${1:-}" in
     -i|--install)
         #环境安装
         sudo apt install apktool signapk openjdk-8-jdk
@@ -29,6 +32,8 @@ case "$1" in
         sed -i "/renameManifestPackage/c\ \ renameManifestPackage: $packageid" mybv/apktool.yml
         cd mybv/java;./build.sh;cd ../..
         apktool b --use-aapt2 mybv
+        zip -q -j mybv/dist/mybv.apk mybv/runtime/classes2.dex
+        unzip -l mybv/dist/mybv.apk | grep -q 'classes2.dex'
         signapk platform.x509.pem platform.pk8 ./mybv/dist/mybv.apk mybv.apk
         exit 0
     ;;
@@ -39,8 +44,12 @@ case "$1" in
         cd ../..
         #编译apk
         apktool b -c --use-aapt2 mybv
+        #注入原始D8生成的第二DEX，避免apktool重新汇编大型运行库
+        zip -q -j mybv/dist/mybv.apk mybv/runtime/classes2.dex
+        unzip -l mybv/dist/mybv.apk | grep -q 'classes2.dex'
         #签名apk
         signapk platform.x509.pem platform.pk8 ./mybv/dist/mybv.apk mybv.apk
+        test -s mybv.apk
         cat <<EOF > update.json
 {
     "apkMd5":"$(md5sum mybv.apk|awk '{print $1}')",

@@ -1,4 +1,7 @@
-case "$1" in
+#!/bin/bash
+set -euo pipefail
+
+case "${1:-}" in
     -i|--install)
         #环境安装
         sudo apt install apktool signapk openjdk-8-jdk

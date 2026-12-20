@@ -811,10 +811,36 @@
     invoke-static {v0, v1}, Ltv/danmaku/android/log/BLog;->i(Ljava/lang/String;Ljava/lang/String;)V
 
     .line 211
+    new-instance v1, Ljava/util/HashMap;
+
+    invoke-direct {v1}, Ljava/util/HashMap;-><init>()V
+
+    const-string v2, "User-Agent"
+
+    const-string v3, "Bilibili Freedoooooom/MarkII"
+
+    invoke-virtual {v1, v2, v3}, Ljava/util/HashMap;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+
+    const-string v2, "Referer"
+
+    const-string v3, "https://www.bilibili.com"
+
+    invoke-virtual {v1, v2, v3}, Ljava/util/HashMap;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+
+    const-string v2, "Origin"
+
+    const-string v3, "https://www.bilibili.com"
+
+    invoke-virtual {v1, v2, v3}, Ljava/util/HashMap;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+
+    const-string v2, "User-Agent=Bilibili Freedoooooom/MarkII; Referer=https://www.bilibili.com; Origin=https://www.bilibili.com"
+
+    invoke-static {v2}, Lmybl/RuntimeDiag;->androidHeaders(Ljava/lang/String;)V
+
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
 
     :try_start_diag_uri
-    invoke-virtual {v0, p1, p2}, Landroid/media/MediaPlayer;->setDataSource(Landroid/content/Context;Landroid/net/Uri;)V
+    invoke-virtual {v0, p1, p2, v1}, Landroid/media/MediaPlayer;->setDataSource(Landroid/content/Context;Landroid/net/Uri;Ljava/util/Map;)V
     :try_end_diag_uri
 
     return-void

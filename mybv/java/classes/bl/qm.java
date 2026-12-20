@@ -218,6 +218,9 @@ public class qm extends py {
             if (source == null) {
                 continue;
             }
+            if (index == 0) {
+                mybl.RuntimeDiag.durl(format, chosenKey.intValue(), codecId, source.optString("url"));
+            }
             JSONObject segment = new JSONObject();
             segment.put("url", source.optString("url"));
             segment.put("bytes", source.optInt("size"));

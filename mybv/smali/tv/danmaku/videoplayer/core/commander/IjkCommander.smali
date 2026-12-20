@@ -1242,6 +1242,18 @@
     :cond_14b
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/commander/IjkCommander;->mIjkMediaPlayer:Ltv/danmaku/ijk/media/player/IjkMediaPlayer;
 
+    const-string v2, "headers"
+
+    const-string v4, "Referer: https://www.bilibili.com\r\n"
+
+    invoke-virtual {v0, v3, v2, v4}, Ltv/danmaku/ijk/media/player/IjkMediaPlayer;->setOption(ILjava/lang/String;Ljava/lang/String;)V
+
+    const-string v2, "user_agent"
+
+    const-string v4, "Bilibili Freedoooooom/MarkII"
+
+    invoke-virtual {v0, v3, v2, v4}, Ltv/danmaku/ijk/media/player/IjkMediaPlayer;->setOption(ILjava/lang/String;Ljava/lang/String;)V
+
     invoke-virtual {v0, v1}, Ltv/danmaku/ijk/media/player/IjkMediaPlayer;->setDataSource(Ljava/lang/String;)V
 
     goto/16 :goto_9e

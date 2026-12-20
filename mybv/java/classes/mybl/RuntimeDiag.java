@@ -233,6 +233,26 @@ public final class RuntimeDiag {
         androidUrl(String.valueOf(uri));
     }
 
+    public static void durl(String format, int quality, int codecId, String url) {
+        String safe;
+        try {
+            Uri uri = Uri.parse(url);
+            String path = uri.getPath();
+            if (path != null && path.length() > 120) {
+                path = path.substring(0, 120) + "...";
+            }
+            safe = "scheme=" + uri.getScheme() + " host=" + uri.getHost() + " path=" + path;
+        } catch (Throwable t) {
+            safe = "unparseable";
+        }
+        line("DURL_SELECTED", "format=" + format + " quality=" + quality
+                + " video_codec_id=" + codecId + " " + safe);
+    }
+
+    public static void androidHeaders(String headers) {
+        line("ANDROID_HEADERS", headers);
+    }
+
     public static void exception(String where, Throwable error) {
         if (error == null) {
             line("EXCEPTION", where + " error=null");

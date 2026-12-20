@@ -4,6 +4,9 @@ import android.content.Context;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -24,21 +27,47 @@ import java.util.WeakHashMap;
  */
 public final class DashCompat {
     private static final Map<Object, Companion> COMPANIONS = new WeakHashMap<>();
+    private static final long SYNC_INTERVAL_MS = 500L;
+    private static final long RESYNC_THRESHOLD_MS = 180L;
 
     private DashCompat() {
     }
 
     private static final class Companion {
+        final Object owner;
         final MediaPlayer audio;
+        final MediaPlayer video;
+        final long dashDurationMs;
+        final Handler handler;
+        final Runnable syncTask;
         boolean prepared;
         boolean wantStart;
         boolean released;
         long pendingSeekMs = -1L;
         float leftVolume = 1.0f;
         float rightVolume = 1.0f;
+        boolean clockRunning;
+        long clockBasePositionMs;
+        long clockBaseRealtimeMs;
+        long lastKnownPositionMs;
+        long lastForcedSeekRealtimeMs;
+        boolean syncScheduled;
 
-        Companion(MediaPlayer player) {
+        Companion(Object owner, MediaPlayer player, MediaPlayer video, long dashDurationMs) {
+            this.owner = owner;
             this.audio = player;
+            this.video = video;
+            this.dashDurationMs = dashDurationMs;
+            this.handler = new Handler(Looper.getMainLooper());
+            this.syncTask = new Runnable() {
+                @Override
+                public void run() {
+                    synchronized (Companion.this) {
+                        syncScheduled = false;
+                    }
+                    syncNow(Companion.this.owner);
+                }
+            };
         }
     }
 
@@ -178,6 +207,12 @@ public final class DashCompat {
             companion.released = true;
             companion.prepared = false;
             companion.wantStart = false;
+            companion.clockRunning = false;
+            companion.syncScheduled = false;
+            try {
+                companion.handler.removeCallbacks(companion.syncTask);
+            } catch (Throwable ignored) {
+            }
             try {
                 companion.audio.reset();
             } catch (Throwable ignored) {
@@ -189,9 +224,9 @@ public final class DashCompat {
         }
     }
 
-    private static void prepareAudio(Object owner, Context context, String audioUrl) {
+    private static void prepareAudio(Object owner, Context context, String audioUrl, MediaPlayer videoPlayer, long dashDurationMs) {
         try {
-            final Companion companion = new Companion(new MediaPlayer());
+            final Companion companion = new Companion(owner, new MediaPlayer(), videoPlayer, dashDurationMs);
             synchronized (COMPANIONS) {
                 COMPANIONS.put(owner, companion);
             }
@@ -212,7 +247,12 @@ public final class DashCompat {
                                 companion.pendingSeekMs = -1L;
                             }
                             if (companion.wantStart) {
+                                long videoPosition = videoPosition(companion);
+                                if (videoPosition > 100L) {
+                                    mp.seekTo((int) videoPosition);
+                                }
                                 mp.start();
+                                scheduleSync(companion);
                             }
                         } catch (Throwable ignored) {
                         }
@@ -251,9 +291,19 @@ public final class DashCompat {
                 return null;
             }
             releaseCompanion(owner);
+            long dashDurationMs = 0L;
+            try {
+                dashDurationMs = dash.optLong("duration", 0L) * 1000L;
+            } catch (Throwable ignored) {
+            }
+            MediaPlayer videoPlayer = null;
+            Object nativeVideo = field(owner, "mMediaPlayer");
+            if (nativeVideo instanceof MediaPlayer) {
+                videoPlayer = (MediaPlayer) nativeVideo;
+            }
             String audioUrl = pickAudio(dash);
             if (!audioUrl.isEmpty()) {
-                prepareAudio(owner, context, audioUrl);
+                prepareAudio(owner, context, audioUrl, videoPlayer, dashDurationMs);
             }
             return Uri.parse(videoUrl);
         } catch (Throwable ignored) {
@@ -267,6 +317,125 @@ public final class DashCompat {
         }
     }
 
+    private static long videoPosition(Companion c) {
+        if (c.video == null) {
+            return -1L;
+        }
+        try {
+            int position = c.video.getCurrentPosition();
+            return position < 0 ? -1L : position;
+        } catch (Throwable ignored) {
+            return -1L;
+        }
+    }
+
+    private static long clockPositionLocked(Companion c) {
+        long position = c.lastKnownPositionMs;
+        if (c.clockRunning) {
+            position = c.clockBasePositionMs + Math.max(0L, SystemClock.elapsedRealtime() - c.clockBaseRealtimeMs);
+        }
+        if (c.dashDurationMs > 0L && position > c.dashDurationMs) {
+            position = c.dashDurationMs;
+        }
+        return Math.max(0L, position);
+    }
+
+    private static void scheduleSync(Companion c) {
+        if (c.released || c.video == null || c.syncScheduled) {
+            return;
+        }
+        c.syncScheduled = true;
+        c.handler.postDelayed(c.syncTask, SYNC_INTERVAL_MS);
+    }
+
+    private static void stopSync(Companion c) {
+        c.syncScheduled = false;
+        try {
+            c.handler.removeCallbacks(c.syncTask);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Periodic video-master/audio-follower correction. Platform MediaPlayer instances have
+     * independent clocks; without this loop the AAC track slowly drifts away from the HEVC track
+     * (or starts late while audio is still preparing). We never seek the video during correction.
+     */
+    private static void syncNow(Object owner) {
+        Companion c = companion(owner);
+        if (c == null) {
+            return;
+        }
+        synchronized (c) {
+            if (c.released || !c.wantStart || c.video == null) {
+                return;
+            }
+            try {
+                if (!c.video.isPlaying()) {
+                    // Buffering/stalled video: freeze companion audio instead of letting it run ahead.
+                    if (c.prepared && c.audio.isPlaying()) {
+                        c.audio.pause();
+                    }
+                    c.lastKnownPositionMs = clockPositionLocked(c);
+                    c.clockBasePositionMs = c.lastKnownPositionMs;
+                    c.clockBaseRealtimeMs = SystemClock.elapsedRealtime();
+                    c.clockRunning = false;
+                    scheduleSync(c);
+                    return;
+                }
+                long videoPos = videoPosition(c);
+                if (videoPos >= 0L) {
+                    c.lastKnownPositionMs = videoPos;
+                    c.clockBasePositionMs = videoPos;
+                    c.clockBaseRealtimeMs = SystemClock.elapsedRealtime();
+                    c.clockRunning = true;
+                }
+                if (c.prepared) {
+                    boolean audioPlaying = c.audio.isPlaying();
+                    if (!audioPlaying) {
+                        if (videoPos < 0L || c.dashDurationMs <= 0L || videoPos < c.dashDurationMs - 500L) {
+                            c.audio.start();
+                            audioPlaying = true;
+                        }
+                    }
+                    if (audioPlaying && videoPos >= 0L) {
+                        long audioPos = c.audio.getCurrentPosition();
+                        long drift = videoPos - audioPos;
+                        long now = SystemClock.elapsedRealtime();
+                        if (Math.abs(drift) >= RESYNC_THRESHOLD_MS
+                                && (now - c.lastForcedSeekRealtimeMs) >= 1500L) {
+                            c.lastForcedSeekRealtimeMs = now;
+                            c.audio.seekTo((int) Math.max(0L, videoPos));
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            scheduleSync(c);
+        }
+    }
+
+    /** Total duration supplied by DASH metadata when the platform reports an invalid value. */
+    public static long getDurationMs(Object owner) {
+        Companion c = companion(owner);
+        return c == null ? 0L : c.dashDurationMs;
+    }
+
+    /** Monotonic fallback clock for progress display if the platform stops reporting position. */
+    public static long getCurrentPositionFallback(Object owner) {
+        Companion c = companion(owner);
+        if (c == null) {
+            return -1L;
+        }
+        synchronized (c) {
+            if (c.released) {
+                return -1L;
+            }
+            long pos = clockPositionLocked(c);
+            return c.clockRunning || c.lastKnownPositionMs > 0L ? pos : -1L;
+        }
+    }
+
     public static void onVideoStart(Object owner) {
         Companion c = companion(owner);
         if (c == null) {
@@ -277,14 +446,23 @@ public final class DashCompat {
                 return;
             }
             c.wantStart = true;
+            long now = SystemClock.elapsedRealtime();
+            c.clockBasePositionMs = c.lastKnownPositionMs;
+            c.clockBaseRealtimeMs = now;
+            c.clockRunning = true;
             if (c.prepared) {
                 try {
+                    long videoPos = videoPosition(c);
+                    if (videoPos >= 0L && Math.abs(videoPos - c.audio.getCurrentPosition()) > 40L) {
+                        c.audio.seekTo((int) videoPos);
+                    }
                     if (!c.audio.isPlaying()) {
                         c.audio.start();
                     }
                 } catch (Throwable ignored) {
                 }
             }
+            scheduleSync(c);
         }
     }
 
@@ -295,6 +473,9 @@ public final class DashCompat {
         }
         synchronized (c) {
             c.wantStart = false;
+            c.lastKnownPositionMs = clockPositionLocked(c);
+            c.clockRunning = false;
+            stopSync(c);
             if (!c.released && c.prepared) {
                 try {
                     if (c.audio.isPlaying()) {
@@ -313,6 +494,10 @@ public final class DashCompat {
         }
         synchronized (c) {
             c.wantStart = false;
+            c.lastKnownPositionMs = 0L;
+            c.clockBasePositionMs = 0L;
+            c.clockRunning = false;
+            stopSync(c);
             if (!c.released && c.prepared) {
                 try {
                     if (c.audio.isPlaying()) {
@@ -339,13 +524,18 @@ public final class DashCompat {
             if (c.released) {
                 return;
             }
+            long target = Math.max(0L, positionMs);
+            c.lastKnownPositionMs = target;
+            c.clockBasePositionMs = target;
+            c.clockBaseRealtimeMs = SystemClock.elapsedRealtime();
+            c.lastForcedSeekRealtimeMs = 0L;
             if (c.prepared) {
                 try {
-                    c.audio.seekTo((int) Math.max(0L, positionMs));
+                    c.audio.seekTo((int) target);
                 } catch (Throwable ignored) {
                 }
             } else {
-                c.pendingSeekMs = Math.max(0L, positionMs);
+                c.pendingSeekMs = target;
             }
         }
     }
@@ -374,6 +564,9 @@ public final class DashCompat {
         }
         synchronized (c) {
             c.wantStart = false;
+            c.lastKnownPositionMs = c.dashDurationMs > 0L ? c.dashDurationMs : clockPositionLocked(c);
+            c.clockRunning = false;
+            stopSync(c);
             if (!c.released && c.prepared) {
                 try {
                     if (c.audio.isPlaying()) {
@@ -382,6 +575,35 @@ public final class DashCompat {
                 } catch (Throwable ignored) {
                 }
             }
+        }
+    }
+
+    public static void onVideoSeekComplete(Object owner) {
+        Companion c = companion(owner);
+        if (c == null) {
+            return;
+        }
+        synchronized (c) {
+            if (c.released) {
+                return;
+            }
+            long videoPos = videoPosition(c);
+            if (videoPos >= 0L) {
+                c.lastKnownPositionMs = videoPos;
+                c.clockBasePositionMs = videoPos;
+                c.clockBaseRealtimeMs = SystemClock.elapsedRealtime();
+            }
+            if (c.wantStart && c.prepared) {
+                try {
+                    c.lastForcedSeekRealtimeMs = SystemClock.elapsedRealtime();
+                    c.audio.seekTo((int) Math.max(0L, videoPos >= 0L ? videoPos : c.lastKnownPositionMs));
+                    if (!c.audio.isPlaying()) {
+                        c.audio.start();
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            scheduleSync(c);
         }
     }
 

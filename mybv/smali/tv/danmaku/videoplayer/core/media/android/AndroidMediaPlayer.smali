@@ -162,8 +162,21 @@
 
 # virtual methods
 .method public getCurrentPosition()J
-    .locals 2
+    .locals 4
 
+    invoke-static {p0}, Lmybl/DashCompat;->getCurrentPositionFallback(Ljava/lang/Object;)J
+
+    move-result-wide v0
+
+    const-wide/16 v2, 0x0
+
+    cmp-long v2, v0, v2
+
+    if-lez v2, :pos_platform
+
+    return-wide v0
+
+    :pos_platform
     .line 64
     iget-boolean v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mIsPrepared:Z
 
@@ -181,6 +194,28 @@
 
     int-to-long v0, v0
 
+    const-wide/16 v2, 0x0
+
+    cmp-long v2, v0, v2
+
+    if-gtz v2, :pos_fallback
+
+    return-wide v0
+
+    :pos_fallback
+    invoke-static {p0}, Lmybl/DashCompat;->getCurrentPositionFallback(Ljava/lang/Object;)J
+
+    move-result-wide v0
+
+    const-wide/16 v2, 0x0
+
+    cmp-long v2, v0, v2
+
+    if-lez v2, :pos_return
+
+    const-wide/16 v0, 0x0
+
+    :pos_return
     return-wide v0
 
     :catch_0
@@ -217,6 +252,19 @@
     .catch Ljava/lang/IllegalStateException; {:try_start_0 .. :try_end_0} :catch_0
 
     int-to-long v0, v0
+
+    const-wide/16 v2, 0x0
+
+    cmp-long v2, v0, v2
+
+    if-gtz v2, :duration_fallback
+
+    return-wide v0
+
+    :duration_fallback
+    invoke-static {p0}, Lmybl/DashCompat;->getDurationMs(Ljava/lang/Object;)J
+
+    move-result-wide v0
 
     return-wide v0
 
@@ -465,6 +513,8 @@
 
 .method public onSeekComplete(Landroid/media/MediaPlayer;)V
     .locals 0
+
+    invoke-static {p0}, Lmybl/DashCompat;->onVideoSeekComplete(Ljava/lang/Object;)V
 
     .line 365
     invoke-virtual {p0}, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->notifyOnSeekComplete()V

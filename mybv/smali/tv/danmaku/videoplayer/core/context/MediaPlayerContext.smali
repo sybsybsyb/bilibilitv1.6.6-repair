@@ -15,8 +15,6 @@
 
 .field private static final TAG:Ljava/lang/String; = "MediaPlayerContext"
 
-.field public static first_created:Z
-
 
 # instance fields
 .field private mAudioFocus:I
@@ -87,18 +85,6 @@
 
 
 # direct methods
-.method static constructor <clinit>()V
-    .locals 1
-
-    .prologue
-    .line 34
-    const/4 v0, 0x1
-
-    sput-boolean v0, Ltv/danmaku/videoplayer/core/context/MediaPlayerContext;->first_created:Z
-
-    return-void
-.end method
-
 .method public constructor <init>(Landroid/content/Context;Ltv/danmaku/videoplayer/core/videoview/IVideoParams;I)V
     .locals 4
 
@@ -333,10 +319,6 @@
     sget v1, Lmybl/BiliFilter;->prefer_videoview:I
 
     if-eq v1, v9, :cond_57
-
-    sget-boolean v1, Ltv/danmaku/videoplayer/core/context/MediaPlayerContext;->first_created:Z
-
-    if-nez v1, :cond_57
 
     .line 517
     sget v1, Lmybl/BiliFilter;->prefer_videoview:I
@@ -2296,11 +2278,6 @@
     const/4 v0, 0x0
 
     invoke-direct {p0, v0}, Ltv/danmaku/videoplayer/core/context/MediaPlayerContext;->setVideoView(Ltv/danmaku/videoplayer/core/videoview/IVideoView;)Z
-
-    .line 400
-    const/4 v0, 0x0
-
-    sput-boolean v0, Ltv/danmaku/videoplayer/core/context/MediaPlayerContext;->first_created:Z
 
     .line 402
     invoke-direct {p0}, Ltv/danmaku/videoplayer/core/context/MediaPlayerContext;->getVideoViewInstance()Ltv/danmaku/videoplayer/core/videoview/IVideoView;

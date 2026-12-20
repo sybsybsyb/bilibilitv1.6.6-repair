@@ -31,7 +31,6 @@ import mybl.BiliFilter;
 public class MediaPlayerContext implements AudioManager.OnAudioFocusChangeListener {
     public int rotation_type = 0;
     public int reflection_type = 1;
-    public static boolean first_created = true;
 
     private static final int AUDIO_FOCUSED = 2;
     private static final int AUDIO_NO_FOCUS_CAN_DUCK = 1;
@@ -397,8 +396,6 @@ public class MediaPlayerContext implements AudioManager.OnAudioFocusChangeListen
     public void resetVideoView() {
         setVideoView(null);
 
-        this.first_created=false;
-
         setVideoView(getVideoViewInstance());
     }
 
@@ -512,7 +509,7 @@ public class MediaPlayerContext implements AudioManager.OnAudioFocusChangeListen
         }
         setVideoViewListeners(baseVideoView, true);
         IVideoParams iVideoParams = this.mVideoParams;
-        if(BiliFilter.prefer_videoview!=2&&!this.first_created) {//if (iVideoParams != null) {
+        if(BiliFilter.prefer_videoview!=2) {//if (iVideoParams != null) {
             //int voutViewType = iVideoParams.getVoutViewType();
             int voutViewType = BiliFilter.prefer_videoview;
             View createVideoView = baseVideoView.createVideoView(this.mContext, (voutViewType != 1 && voutViewType == 3 && BuildHelper.isApi16_JellyBeanOrLater()) ? 3 : 1);

@@ -56,7 +56,9 @@ public class ql implements IMediaResolver {
     @NonNull
     private MediaResource a(Context context, ResolveMediaResourceParams resolveMediaResourceParams, ps psVar, pu puVar, ResolveResourceExtra resolveResourceExtra, boolean z) throws ResolveException {
         a(resolveMediaResourceParams);
-        int a2 = a(resolveMediaResourceParams, psVar);
+        // Progressive durl now honours qn, unlike DASH which returned every quality.
+        // Always ask for 1080P instead of inheriting the old default preference (64 = 720P).
+        int a2 = 80;
         // Primary path: web-compatible HTML5 progressive request. This exposes 1080P mp4;
         // the Android/TV profile is capped at quality 64 (720P).
         ResolveException cleanHtml5Error;
@@ -88,8 +90,10 @@ public class ql implements IMediaResolver {
             .b("otype", "json")
             .b("platform", "html5")
             .b("fnval", "1")
+            .b("high_quality", "1")
+            .b("fnver", "0")
             .b("access_key", puVar != null ? puVar.c : null)
-            .b("try_look", (puVar == null || puVar.c == null || puVar.c.isEmpty()) ? "1" : null)
+            .b("try_look", "1")
             .a(new qd()).a();
         this.b.a(a3.g());
         qm qmVar = (qm) pz.a(a3);
@@ -137,7 +141,9 @@ public class ql implements IMediaResolver {
             .b("resolution", a2 == 0 ? psVar.f() : null)
             .b("unicom_free", resolveResourceExtra.f() ? "1" : null)
             .b("fnval", "1")
-            .b("try_look", (puVar==null||puVar.c==null||puVar.c.isEmpty())?"1":null)
+            .b("high_quality", "1")
+            .b("fnver", "0")
+            .b("try_look", "1")
             .a(new qd()).a();
         this.b.a(a3.g());
         qm qmVar = (qm) pz.a(a3);

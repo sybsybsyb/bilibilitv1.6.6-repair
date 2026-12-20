@@ -167,12 +167,22 @@ public final class RuntimeDiag {
                 + " totalRetry=" + field(cfg, "e");
     }
 
+    private static String stack(int max) {
+        StackTraceElement[] trace = new Throwable().getStackTrace();
+        StringBuilder b = new StringBuilder();
+        for (int i = 2; i < trace.length && i < max + 2; i++) {
+            b.append(" <- ").append(trace[i].getClassName()).append('.')
+                    .append(trace[i].getMethodName()).append(':').append(trace[i].getLineNumber());
+        }
+        return b.toString();
+    }
+
     public static void codecInitial(Object cfg, Object params) {
         line("CODEC_INITIAL", describeCodec(cfg) + " requested_mCodecMode=" + field(params, "mCodecMode"));
     }
 
     public static void codecFallback(Object cfg) {
-        line("CODEC_FALLBACK", describeCodec(cfg));
+        line("CODEC_FALLBACK", describeCodec(cfg) + " stack=" + stack(20));
     }
 
     public static void codecParams(Object params) {
@@ -217,6 +227,23 @@ public final class RuntimeDiag {
             safe = "unparseable";
         }
         line("ANDROID_URL", safe);
+    }
+
+    public static void androidUrl(Object uri) {
+        androidUrl(String.valueOf(uri));
+    }
+
+    public static void exception(String where, Throwable error) {
+        if (error == null) {
+            line("EXCEPTION", where + " error=null");
+            return;
+        }
+        line("EXCEPTION", where + " type=" + error.getClass().getName()
+                + " message=" + error.getMessage() + " stack=" + stack(12));
+    }
+
+    public static void caught(Throwable error) {
+        exception("AndroidCommander.lambda caught", error);
     }
 
     public static void androidSetSurface(Object surface) {

@@ -734,6 +734,8 @@
         }
     .end annotation
 
+    invoke-static {p2}, Lmybl/RuntimeDiag;->androidUrl(Ljava/lang/Object;)V
+
     .line 200
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mExtraListener:Ltv/danmaku/videoplayer/core/videoview/IVideoView$OnExtraInfoListener;
 
@@ -811,9 +813,19 @@
     .line 211
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
 
+    :try_start_diag_uri
     invoke-virtual {v0, p1, p2}, Landroid/media/MediaPlayer;->setDataSource(Landroid/content/Context;Landroid/net/Uri;)V
+    :try_end_diag_uri
 
     return-void
+
+    .catch Ljava/lang/Throwable; {:try_start_diag_uri .. :try_end_diag_uri} :catch_diag_uri
+
+    :catch_diag_uri
+    move-exception v0
+    const-string v1, "AndroidMediaPlayer.setDataSource(Context,Uri)"
+    invoke-static {v1, v0}, Lmybl/RuntimeDiag;->exception(Ljava/lang/String;Ljava/lang/Throwable;)V
+    throw v0
 .end method
 
 .method public setDataSource(Ljava/lang/String;)V

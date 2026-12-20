@@ -162,7 +162,7 @@
 
     if-eqz v1, :cond_dash_ready
 
-    move-object p3, v1
+    return-void
 
     :cond_dash_ready
     .line 51

@@ -749,7 +749,7 @@
 .end method
 
 .method public seekTo(J)V
-    .locals 1
+    .locals 2
     .annotation system Ldalvik/annotation/Throws;
         value = {
             Ljava/lang/IllegalStateException;
@@ -759,11 +759,26 @@
     invoke-static {p0, p1, p2}, Lmybl/DashCompat;->onVideoSeek(Ljava/lang/Object;J)V
 
     .line 195
-    iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
-
     long-to-int p1, p1
 
+    sget v0, Landroid/os/Build$VERSION;->SDK_INT:I
+
+    const/16 v1, 0x1a
+
+    if-lt v0, v1, :seek_closest
+
+    iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
+
     invoke-virtual {v0, p1}, Landroid/media/MediaPlayer;->seekTo(I)V
+
+    return-void
+
+    :seek_closest
+    iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
+
+    const/4 v1, 0x2
+
+    invoke-virtual {v0, p1, v1}, Landroid/media/MediaPlayer;->seekTo(II)V
 
     return-void
 .end method

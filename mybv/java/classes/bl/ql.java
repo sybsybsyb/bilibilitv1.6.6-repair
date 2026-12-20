@@ -77,7 +77,7 @@ public class ql implements IMediaResolver {
             .b("model", a2 == 0 ? psVar.e() : null)
             .b("resolution", a2 == 0 ? psVar.f() : null)
             .b("unicom_free", resolveResourceExtra.f() ? "1" : null)
-            .b("fnval", String.valueOf(0b011111010000))
+            .b("fnval", "1")
             .b("try_look", (puVar==null||puVar.c==null||puVar.c.isEmpty())?"1":null)
             .a(new qd()).a();
         this.b.a(a3.g());

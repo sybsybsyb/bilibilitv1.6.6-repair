@@ -46,7 +46,8 @@ public class qi extends py {
                 String optString2 = jSONObject3.optString("message");
                 String optString3 = jSONObject3.optString("marlin_token");
                 String[] a2 = a(jSONObject3.optString("accept_format"));
-                JSONArray optJSONArray2 = jSONObject3.optJSONObject("dash").optJSONArray("video");
+                JSONObject dashObject = jSONObject3.optJSONObject("dash");
+                JSONArray optJSONArray2 = dashObject == null ? null : dashObject.optJSONArray("video");
                 JSONArray optJSONArray3 = jSONObject3.optJSONArray("accept_description");
                 boolean optBoolean = jSONObject3.optBoolean("video_project", false);
                 JSONArray optJSONArray4 = jSONObject3.optJSONArray("accept_watermark");
@@ -61,6 +62,11 @@ public class qi extends py {
                     }
                     if (TextUtils.isEmpty(optString)) {
                         throw new ResolveMediaSourceException(optString2, -6);
+                    }
+                    JSONArray optDurl = jSONObject3.optJSONArray("durl");
+                    if ((optJSONArray2 == null || optJSONArray2.length() == 0) && optDurl != null && optDurl.length() != 0) {
+                        return aDurl(context, resolveMediaResourceParams, a3, optDurl, optString,
+                                optInt2, optInt3, optBoolean, optString3, optInt4, i2);
                     }
                     if (optJSONArray2 != null && optJSONArray2.length() != 0) {
                         for(int i1=0;i1<optJSONArray2.length();i1++){
@@ -163,6 +169,91 @@ public class qi extends py {
         } catch (Exception e2) {
             throw new ResolveMediaSourceException(e2);
         }
+    }
+
+    private MediaResource aDurl(Context context, ResolveMediaResourceParams params, Map<Integer, qn> qualities,
+                                JSONArray durl, String format, int timeLength, int codecId,
+                                boolean videoProject, String marlinToken, int returnedQuality,
+                                int requestedQuality) throws Exception {
+        Integer chosenKey = null;
+        qn chosen = null;
+        if (qualities.containsKey(Integer.valueOf(returnedQuality))) {
+            chosenKey = Integer.valueOf(returnedQuality);
+            chosen = qualities.get(chosenKey);
+        }
+        if (chosen == null && qualities.containsKey(Integer.valueOf(requestedQuality))) {
+            chosenKey = Integer.valueOf(requestedQuality);
+            chosen = qualities.get(chosenKey);
+        }
+        if (chosen == null) {
+            for (Map.Entry<Integer, qn> entry : qualities.entrySet()) {
+                chosenKey = entry.getKey();
+                chosen = entry.getValue();
+                break;
+            }
+        }
+        if (chosen == null) {
+            throw new ResolveMediaSourceException("unknown quality returned", -10);
+        }
+        JSONObject resolved = new JSONObject();
+        resolved.put("player_codec_config_list", a(format, params));
+        resolved.put("type_tag", chosen.a(context, format));
+        resolved.put("description", chosen.e);
+        resolved.put("from", params.b());
+        resolved.put("user_agent", "Bilibili Freedoooooom/MarkII");
+        resolved.put("parse_timestamp_milli", System.currentTimeMillis());
+        resolved.put("available_period_milli", 0L);
+        resolved.put("is_resolved", true);
+        resolved.put("order", chosen.f);
+        resolved.put("time_length", timeLength);
+        resolved.put("marlin_token", marlinToken);
+        resolved.put("video_codec_id", codecId);
+        resolved.put("video_project", videoProject);
+        resolved.put("water_mark", chosen.h);
+        JSONArray segments = new JSONArray();
+        for (int index = 0; index < durl.length(); index++) {
+            JSONObject source = durl.optJSONObject(index);
+            if (source == null) {
+                continue;
+            }
+            JSONObject segment = new JSONObject();
+            segment.put("url", source.optString("url"));
+            segment.put("bytes", source.optInt("size"));
+            segment.put("duration", source.optInt("length"));
+            JSONArray backups = source.optJSONArray("backup_url");
+            segment.put("backup_urls", backups == null ? JSONObject.NULL : backups);
+            segment.put("ahead", source.optString("ahead"));
+            segment.put("vhead", source.optString("vhead"));
+            segments.put(segment);
+        }
+        if (segments.length() == 0) {
+            throw new ResolveMediaSourceException("empty durl", -7);
+        }
+        resolved.put("segment_list", segments);
+        JSONArray videoList = new JSONArray();
+        int resolvedIndex = 0;
+        for (Map.Entry<Integer, qn> entry : qualities.entrySet()) {
+            if (entry.getKey().equals(chosenKey)) {
+                resolvedIndex = videoList.length();
+                videoList.put(resolved);
+            } else {
+                qn alternative = entry.getValue();
+                JSONObject item = new JSONObject();
+                item.put("type_tag", alternative.a(context, alternative.b));
+                item.put("description", alternative.e);
+                item.put("from", params.b());
+                item.put("order", alternative.f);
+                item.put("water_mark", alternative.h);
+                item.put("is_resolved", false);
+                videoList.put(item);
+            }
+        }
+        JSONObject vodIndex = new JSONObject();
+        vodIndex.put("video_list", videoList);
+        JSONObject result = new JSONObject();
+        result.put("vod_index", vodIndex);
+        result.put("resolved_index", resolvedIndex);
+        return a(result);
     }
 
     @NonNull

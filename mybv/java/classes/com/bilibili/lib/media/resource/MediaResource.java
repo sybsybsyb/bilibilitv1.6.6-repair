@@ -94,7 +94,7 @@ public class MediaResource implements Parcelable, qr {
         parcel.writeParcelable(this.a, i);
         parcel.writeInt(this.c);
 
-        parcel.writeString(this.dash.toString());
+        parcel.writeString(this.dash == null ? "{}" : this.dash.toString());
         parcel.writeInt(this.quality);
     }
 
@@ -104,9 +104,11 @@ public class MediaResource implements Parcelable, qr {
         this.a = (VodIndex) parcel.readParcelable(VodIndex.class.getClassLoader());
         this.c = parcel.readInt();
 
-        try{
-            this.dash = new JSONObject(parcel.readString());
+        try {
+            String dashJson = parcel.readString();
+            this.dash = (dashJson == null || "{}".equals(dashJson)) ? null : new JSONObject(dashJson);
             this.quality = parcel.readInt();
-        }catch(Exception e){}
+        } catch (Exception e) {
+        }
     }
 }

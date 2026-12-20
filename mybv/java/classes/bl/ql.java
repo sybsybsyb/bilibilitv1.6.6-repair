@@ -64,12 +64,56 @@ public class ql implements IMediaResolver {
         } catch (ResolveException e) {
             html5Error = e;
         }
+        // The TV API signature/appkey is not accepted by every HTML5 playurl deployment.
+        // Retry the same HTML5 profile as a plain web request (still carrying access_key),
+        // which returns the 1080P progressive durl without the TV-only credentials.
+        ResolveException cleanHtml5Error;
+        try {
+            return aHtml5Lite(context, resolveMediaResourceParams, puVar, a2);
+        } catch (ResolveException e) {
+            cleanHtml5Error = e;
+        }
         // Never regress playback when a video/account cannot use the HTML5 profile.
         String fallbackPlatform = psVar.d();
         if (fallbackPlatform != null && !fallbackPlatform.equals("html5")) {
             return a(context, resolveMediaResourceParams, psVar, puVar, resolveResourceExtra, a2, fallbackPlatform);
         }
-        throw html5Error;
+        throw cleanHtml5Error != null ? cleanHtml5Error : html5Error;
+    }
+
+    @NonNull
+    private MediaResource aHtml5Lite(Context context, ResolveMediaResourceParams resolveMediaResourceParams, pu puVar, int a2) throws ResolveException {
+        qa a3 = new qa.a(qm.class).a("https://api.bilibili.com/x/player/playurl").b("").a(true)
+            .b("avid", String.valueOf(resolveMediaResourceParams.a()))
+            .b("cid", String.valueOf(resolveMediaResourceParams.c()))
+            .b("qn", String.valueOf(a2))
+            .b("otype", "json")
+            .b("platform", "html5")
+            .b("fnval", "1")
+            .b("access_key", puVar != null ? puVar.c : null)
+            .b("try_look", (puVar == null || puVar.c == null || puVar.c.isEmpty()) ? "1" : null)
+            .a(new qd()).a();
+        this.b.a(a3.g());
+        qm qmVar = (qm) pz.a(a3);
+        if (qmVar == null) {
+            throw new ResolveMediaSourceException("empty response", -5);
+        }
+        if (!qmVar.a()) {
+            this.b.a(qmVar.b(), qmVar.c());
+            throw new ResolveMediaSourceException("connect error", -5);
+        }
+        this.b.a(qmVar.b(), qmVar.c());
+        try {
+            MediaResource a4 = qmVar.a(context, resolveMediaResourceParams, a2, null, null);
+            if (a4 == null) {
+                throw new ResolveMediaSourceException("resolve fake", -3);
+            }
+            this.b.a(a4);
+            return a4;
+        } catch (ResolveException e) {
+            this.b.a(e, new String(qmVar.c()));
+            throw e;
+        }
     }
 
     @NonNull

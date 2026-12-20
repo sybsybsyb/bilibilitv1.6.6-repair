@@ -4,5 +4,5 @@ javac -Xdiags:verbose -classpath 'lib/*:exo/*' $(find classes -name *.java)
 rm $(find classes/com/bilibili/tv -name R\$*.class)
 rm classes/com/bilibili/tv/R.class
 rm classes/bl/u.class
-java -jar dx.jar --dex --min-sdk-version=26 --output=out.dex classes exo/*.jar
+java -jar dx.jar --dex --output=out.dex classes
 java -jar baksmali-2.5.2.jar d out.dex -l -o ../smali

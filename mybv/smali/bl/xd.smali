@@ -300,6 +300,8 @@
 
     move-result-object p1
 
+    invoke-static {p1, p2}, Lmybl/RuntimeDiag;->codecInitial(Ljava/lang/Object;Ljava/lang/Object;)V
+
     return-object p1
 .end method
 
@@ -429,8 +431,10 @@
     .line 120
     iput-boolean p1, p2, Lcom/bilibili/lib/media/resource/PlayerCodecConfig;->b:Z
 
-    :cond_5
-    :goto_2
+:cond_5
+:goto_2
+    invoke-static {p2}, Lmybl/RuntimeDiag;->codecFallback(Ljava/lang/Object;)V
+
     return-object p2
 
     .line 101

@@ -585,6 +585,8 @@
 
     move-result-object p1
 
+    invoke-static {p1}, Lmybl/RuntimeDiag;->factoryPlayer(Ljava/lang/Object;)V
+
     const-string p2, "MediaPlayerFactory"
 
     .line 126
@@ -672,6 +674,8 @@
 
     move-result-object v1
 
+    invoke-static {v1, p2}, Lmybl/RuntimeDiag;->viewCreated(Ljava/lang/Object;I)V
+
     if-eqz v1, :cond_2
 
     return-object v1
@@ -701,6 +705,8 @@
 
 .method public onError(Ltv/danmaku/ijk/media/player/IMediaPlayer;II)V
     .locals 3
+
+    invoke-static {p2, p3}, Lmybl/RuntimeDiag;->factoryError(II)V
 
     const-string v0, "MediaPlayerFactory"
 

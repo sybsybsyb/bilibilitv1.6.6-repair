@@ -422,6 +422,8 @@
 .method public onError(Landroid/media/MediaPlayer;II)Z
     .locals 0
 
+    invoke-static {p2, p3}, Lmybl/RuntimeDiag;->androidError(II)V
+
     .line 349
     invoke-virtual {p0, p2, p3}, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->notifyOnError(II)Z
 
@@ -432,6 +434,8 @@
 
 .method public onInfo(Landroid/media/MediaPlayer;II)Z
     .locals 2
+
+    invoke-static {p2, p3}, Lmybl/RuntimeDiag;->androidInfo(II)V
 
     .line 354
     invoke-static {}, Landroid/os/SystemClock;->elapsedRealtime()J
@@ -447,6 +451,8 @@
 
 .method public onPrepared(Landroid/media/MediaPlayer;)V
     .locals 0
+
+    invoke-static {p0}, Lmybl/RuntimeDiag;->androidPrepared(Ljava/lang/Object;)V
 
     const/4 p1, 0x1
 
@@ -818,7 +824,9 @@
             Ljava/lang/IllegalArgumentException;,
             Ljava/lang/IllegalStateException;
         }
-    .end annotation
+.end annotation
+
+    invoke-static {p1}, Lmybl/RuntimeDiag;->androidUrl(Ljava/lang/String;)V
 
     .line 217
     invoke-static {p1}, Landroid/text/TextUtils;->isEmpty(Ljava/lang/CharSequence;)Z
@@ -1088,6 +1096,8 @@
 
 .method public setSurface(Landroid/view/Surface;)V
     .locals 2
+
+    invoke-static {p1}, Lmybl/RuntimeDiag;->androidSetSurface(Ljava/lang/Object;)V
 
     .line 275
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mInitLock:Ljava/lang/Object;

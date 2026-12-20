@@ -1143,6 +1143,8 @@
     .line 329
     iput-object v6, v0, Ltv/danmaku/videoplayer/core/media/ijk/IjkMediaPlayerAdapter;->mMediaPlayer:Ltv/danmaku/ijk/media/player/IMediaPlayer;
 
+    invoke-static {v6}, Lmybl/RuntimeDiag;->ijkAdapter(Ljava/lang/Object;)V
+
     return-object v6
 
     :cond_9

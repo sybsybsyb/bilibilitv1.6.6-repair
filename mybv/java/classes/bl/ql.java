@@ -56,70 +56,7 @@ public class ql implements IMediaResolver {
     @NonNull
     private MediaResource a(Context context, ResolveMediaResourceParams resolveMediaResourceParams, ps psVar, pu puVar, ResolveResourceExtra resolveResourceExtra, boolean z) throws ResolveException {
         a(resolveMediaResourceParams);
-        // Progressive durl now honours qn, unlike DASH which returned every quality.
-        // Always ask for 1080P instead of inheriting the old default preference (64 = 720P).
-        int a2 = 80;
-        // Primary path: web-compatible HTML5 progressive request. This exposes 1080P mp4;
-        // the Android/TV profile is capped at quality 64 (720P).
-        ResolveException cleanHtml5Error;
-        try {
-            return aHtml5Lite(context, resolveMediaResourceParams, puVar, a2);
-        } catch (ResolveException e) {
-            cleanHtml5Error = e;
-        }
-        ResolveException html5Error = null;
-        try {
-            return a(context, resolveMediaResourceParams, psVar, puVar, resolveResourceExtra, a2, "html5");
-        } catch (ResolveException e) {
-            html5Error = e;
-        }
-        // Never regress playback when a video/account cannot use the HTML5 profile.
-        String fallbackPlatform = psVar.d();
-        if (fallbackPlatform != null && !fallbackPlatform.equals("html5")) {
-            return a(context, resolveMediaResourceParams, psVar, puVar, resolveResourceExtra, a2, fallbackPlatform);
-        }
-        throw html5Error != null ? html5Error : cleanHtml5Error;
-    }
-
-    @NonNull
-    private MediaResource aHtml5Lite(Context context, ResolveMediaResourceParams resolveMediaResourceParams, pu puVar, int a2) throws ResolveException {
-        qa a3 = new qa.a(qm.class).a("https://api.bilibili.com/x/player/playurl").b("").a(true)
-            .b("avid", String.valueOf(resolveMediaResourceParams.a()))
-            .b("cid", String.valueOf(resolveMediaResourceParams.c()))
-            .b("qn", String.valueOf(a2))
-            .b("otype", "json")
-            .b("platform", "html5")
-            .b("fnval", "1")
-            .b("high_quality", "1")
-            .b("fnver", "0")
-            .b("access_key", puVar != null ? puVar.c : null)
-            .b("try_look", "1")
-            .a(new qd()).a();
-        this.b.a(a3.g());
-        qm qmVar = (qm) pz.a(a3);
-        if (qmVar == null) {
-            throw new ResolveMediaSourceException("empty response", -5);
-        }
-        if (!qmVar.a()) {
-            this.b.a(qmVar.b(), qmVar.c());
-            throw new ResolveMediaSourceException("connect error", -5);
-        }
-        this.b.a(qmVar.b(), qmVar.c());
-        try {
-            MediaResource a4 = qmVar.a(context, resolveMediaResourceParams, a2, null, null);
-            if (a4 == null) {
-                throw new ResolveMediaSourceException("resolve fake", -3);
-            }
-            this.b.a(a4);
-            return a4;
-        } catch (ResolveException e) {
-            this.b.a(e, new String(qmVar.c()));
-            throw e;
-        }
-    }
-
-    @NonNull
-    private MediaResource a(Context context, ResolveMediaResourceParams resolveMediaResourceParams, ps psVar, pu puVar, ResolveResourceExtra resolveResourceExtra, int a2, String platform) throws ResolveException {
+        int a2 = a(resolveMediaResourceParams, psVar);
         qa a3 = new qa.a(qm.class).a("https://api.bilibili.com/x/player/playurl").b("").a(true)
             //.a("X-BVC-FINGERPRINT", a(context, a2, resolveMediaResourceParams, resolveResourceExtra, puVar, psVar))
             .b("cid", String.valueOf(resolveMediaResourceParams.c()))
@@ -127,7 +64,7 @@ public class ql implements IMediaResolver {
             .b("qn", String.valueOf(a2))
             .b("appkey", qy.a(3, "fSDRQgpusmIbrzyc"))
             .b("otype", "json")
-            .b("platform", platform)
+            .b("platform", psVar.d())
             .b("build", psVar.a())
             .b("buvid", psVar.b())
             .b("device", psVar.c())
@@ -140,10 +77,8 @@ public class ql implements IMediaResolver {
             .b("model", a2 == 0 ? psVar.e() : null)
             .b("resolution", a2 == 0 ? psVar.f() : null)
             .b("unicom_free", resolveResourceExtra.f() ? "1" : null)
-            .b("fnval", "1")
-            .b("high_quality", "1")
-            .b("fnver", "0")
-            .b("try_look", "1")
+            .b("fnval", String.valueOf(0b011111010000))
+            .b("try_look", (puVar==null||puVar.c==null||puVar.c.isEmpty())?"1":null)
             .a(new qd()).a();
         this.b.a(a3.g());
         qm qmVar = (qm) pz.a(a3);

@@ -413,6 +413,8 @@
 .method public onCompletion(Landroid/media/MediaPlayer;)V
     .locals 0
 
+    invoke-static {p0}, Lmybl/DashCompat;->onVideoCompleted(Ljava/lang/Object;)V
+
     .line 344
     invoke-virtual {p0}, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->notifyOnCompletion()V
 
@@ -421,6 +423,8 @@
 
 .method public onError(Landroid/media/MediaPlayer;II)Z
     .locals 0
+
+    invoke-static {p0}, Lmybl/DashCompat;->onVideoError(Ljava/lang/Object;)V
 
     .line 349
     invoke-virtual {p0, p2, p3}, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->notifyOnError(II)Z
@@ -492,6 +496,8 @@
 
     invoke-virtual {v0}, Landroid/media/MediaPlayer;->pause()V
 
+    invoke-static {p0}, Lmybl/DashCompat;->onVideoPause(Ljava/lang/Object;)V
+
     return-void
 .end method
 
@@ -546,6 +552,8 @@
     return-void
 
     :cond_0
+    invoke-static {p0}, Lmybl/DashCompat;->onVideoRelease(Ljava/lang/Object;)V
+
     const/4 v0, 0x1
 
     .line 145
@@ -611,6 +619,8 @@
 
 .method public reset()V
     .locals 4
+
+    invoke-static {p0}, Lmybl/DashCompat;->onVideoRelease(Ljava/lang/Object;)V
 
     const-string v0, ""
 
@@ -695,6 +705,8 @@
             Ljava/lang/IllegalStateException;
         }
     .end annotation
+
+    invoke-static {p0, p1, p2}, Lmybl/DashCompat;->onVideoSeek(Ljava/lang/Object;J)V
 
     .line 195
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
@@ -1158,6 +1170,8 @@
 
     invoke-virtual {v0, p1, p2}, Landroid/media/MediaPlayer;->setVolume(FF)V
 
+    invoke-static {p0, p1, p2}, Lmybl/DashCompat;->onVideoVolume(Ljava/lang/Object;FF)V
+
     return-void
 .end method
 
@@ -1174,6 +1188,8 @@
 
     invoke-virtual {v0}, Landroid/media/MediaPlayer;->start()V
 
+    invoke-static {p0}, Lmybl/DashCompat;->onVideoStart(Ljava/lang/Object;)V
+
     return-void
 .end method
 
@@ -1189,6 +1205,8 @@
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
 
     invoke-virtual {v0}, Landroid/media/MediaPlayer;->stop()V
+
+    invoke-static {p0}, Lmybl/DashCompat;->onVideoStop(Ljava/lang/Object;)V
 
     return-void
 .end method

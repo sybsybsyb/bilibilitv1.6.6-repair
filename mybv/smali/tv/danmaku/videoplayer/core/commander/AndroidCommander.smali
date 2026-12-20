@@ -154,6 +154,17 @@
         }
     .end annotation
 
+    iget-object v0, p0, Ltv/danmaku/videoplayer/core/commander/AndroidCommander;->mPlayer:Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;
+
+    invoke-static {v0, p1, p2}, Lmybl/DashCompat;->prepare(Ljava/lang/Object;Landroid/content/Context;Ljava/lang/Object;)Landroid/net/Uri;
+
+    move-result-object v1
+
+    if-eqz v1, :cond_dash_ready
+
+    move-object p3, v1
+
+    :cond_dash_ready
     .line 51
     invoke-interface {p2}, Ltv/danmaku/videoplayer/core/videoview/IVideoParams;->getMediaSource()Ltv/danmaku/videoplayer/core/media/resource/MediaSource;
 

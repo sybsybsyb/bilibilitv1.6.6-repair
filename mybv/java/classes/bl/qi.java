@@ -253,7 +253,6 @@ public class qi extends py {
         JSONObject result = new JSONObject();
         result.put("vod_index", vodIndex);
         result.put("resolved_index", resolvedIndex);
-        result.put("quality", chosenKey.intValue());
         return a(result);
     }
 

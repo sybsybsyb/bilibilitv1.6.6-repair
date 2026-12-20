@@ -57,6 +57,23 @@ public class ql implements IMediaResolver {
     private MediaResource a(Context context, ResolveMediaResourceParams resolveMediaResourceParams, ps psVar, pu puVar, ResolveResourceExtra resolveResourceExtra, boolean z) throws ResolveException {
         a(resolveMediaResourceParams);
         int a2 = a(resolveMediaResourceParams, psVar);
+        ResolveException html5Error;
+        try {
+            // HTML5 progressive streams expose 1080P; the Android/TV profile is capped at 720P.
+            return a(context, resolveMediaResourceParams, psVar, puVar, resolveResourceExtra, a2, "html5");
+        } catch (ResolveException e) {
+            html5Error = e;
+        }
+        // Never regress playback when a video/account cannot use the HTML5 profile.
+        String fallbackPlatform = psVar.d();
+        if (fallbackPlatform != null && !fallbackPlatform.equals("html5")) {
+            return a(context, resolveMediaResourceParams, psVar, puVar, resolveResourceExtra, a2, fallbackPlatform);
+        }
+        throw html5Error;
+    }
+
+    @NonNull
+    private MediaResource a(Context context, ResolveMediaResourceParams resolveMediaResourceParams, ps psVar, pu puVar, ResolveResourceExtra resolveResourceExtra, int a2, String platform) throws ResolveException {
         qa a3 = new qa.a(qm.class).a("https://api.bilibili.com/x/player/playurl").b("").a(true)
             //.a("X-BVC-FINGERPRINT", a(context, a2, resolveMediaResourceParams, resolveResourceExtra, puVar, psVar))
             .b("cid", String.valueOf(resolveMediaResourceParams.c()))
@@ -64,7 +81,7 @@ public class ql implements IMediaResolver {
             .b("qn", String.valueOf(a2))
             .b("appkey", qy.a(3, "fSDRQgpusmIbrzyc"))
             .b("otype", "json")
-            .b("platform", "html5")
+            .b("platform", platform)
             .b("build", psVar.a())
             .b("buvid", psVar.b())
             .b("device", psVar.c())

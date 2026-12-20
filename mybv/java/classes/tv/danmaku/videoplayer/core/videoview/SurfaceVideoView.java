@@ -21,6 +21,10 @@ public class SurfaceVideoView extends SurfaceView implements IVideoViewControlle
     private Rect mRect;
     private SurfaceHolder.Callback mSHCallback;
     private SurfaceHolder mSurfaceHolder;
+    private int mVideoWidth = 0;
+    private int mVideoHeight = 0;
+    private int mAppliedWidth = 0;
+    private int mAppliedHeight = 0;
 
     @Override // tv.danmaku.videoplayer.core.videoview.IVideoViewController
     public String getName() {
@@ -45,6 +49,11 @@ public class SurfaceVideoView extends SurfaceView implements IVideoViewControlle
             public void surfaceCreated(SurfaceHolder surfaceHolder) {
                 BLog.d(SurfaceVideoView.TAG, "surfaceCreated");
                 SurfaceVideoView.this.mSurfaceHolder = surfaceHolder;
+                // A new Surface starts with buffers sized from the layout. Restore the decoded
+                // video size before attaching the player so the decoder does not have to scale.
+                SurfaceVideoView.this.mAppliedWidth = 0;
+                SurfaceVideoView.this.mAppliedHeight = 0;
+                SurfaceVideoView.this.applyFixedSize();
                 if (SurfaceVideoView.this.mProxy != null) {
                     SurfaceVideoView.this.mProxy.onDisplayTargetAvailable(0, surfaceHolder);
                 }
@@ -115,12 +124,42 @@ public class SurfaceVideoView extends SurfaceView implements IVideoViewControlle
 
     @Override // tv.danmaku.videoplayer.core.videoview.IVideoViewController
     public void onChangeSurfaceSize(int i, int i2) {
-        getHolder().setFixedSize(i, i2);
+        setVideoSize(i, i2);
     }
 
     @Override // tv.danmaku.videoplayer.core.videoview.IVideoViewController
     public void onChangeVideoSize(int i, int i2) {
-        getHolder().setFixedSize(i, i2);
+        setVideoSize(i, i2);
+    }
+
+    /**
+     * Keeps the Surface buffers at the visible decoded size, so MediaCodec renders 1:1 and the
+     * display composer (HWC / SurfaceFlinger) does the on-screen scaling. Both player size
+     * callbacks are deduplicated here: repeatedly reallocating a BufferQueue while it is being
+     * rendered into can make TV codecs reconfigure, drop frames or fail.
+     */
+    private void setVideoSize(int width, int height) {
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        if (width == this.mVideoWidth && height == this.mVideoHeight) {
+            return;
+        }
+        this.mVideoWidth = width;
+        this.mVideoHeight = height;
+        applyFixedSize();
+    }
+
+    private void applyFixedSize() {
+        if (this.mVideoWidth <= 0 || this.mVideoHeight <= 0) {
+            return;
+        }
+        if (this.mVideoWidth == this.mAppliedWidth && this.mVideoHeight == this.mAppliedHeight) {
+            return;
+        }
+        this.mAppliedWidth = this.mVideoWidth;
+        this.mAppliedHeight = this.mVideoHeight;
+        getHolder().setFixedSize(this.mVideoWidth, this.mVideoHeight);
     }
 
     @Override // tv.danmaku.videoplayer.core.videoview.IVideoViewController
@@ -162,5 +201,8 @@ public class SurfaceVideoView extends SurfaceView implements IVideoViewControlle
     protected void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
         getHolder().setSizeFromLayout();
+        this.mAppliedWidth = 0;
+        this.mAppliedHeight = 0;
+        applyFixedSize();
     }
 }

@@ -64,7 +64,7 @@ public class ql implements IMediaResolver {
             .b("qn", String.valueOf(a2))
             .b("appkey", qy.a(3, "fSDRQgpusmIbrzyc"))
             .b("otype", "json")
-            .b("platform", psVar.d())
+            .b("platform", "html5")
             .b("build", psVar.a())
             .b("buvid", psVar.b())
             .b("device", psVar.c())

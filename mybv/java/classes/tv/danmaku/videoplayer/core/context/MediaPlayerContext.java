@@ -12,6 +12,7 @@ import android.widget.FrameLayout;
 import android.widget.RelativeLayout;
 import tv.danmaku.android.log.BLog;
 import tv.danmaku.ijk.media.player.IMediaPlayer;
+import tv.danmaku.videoplayer.core.android.utils.BuildHelper;
 import tv.danmaku.videoplayer.core.media.IMediaPlayerFactory;
 import tv.danmaku.videoplayer.core.media.MediaInfoHolder;
 import tv.danmaku.videoplayer.core.media.MediaPlayerFactory;
@@ -21,6 +22,8 @@ import tv.danmaku.videoplayer.core.videoview.AspectRatio;
 import tv.danmaku.videoplayer.core.videoview.BaseVideoView;
 import tv.danmaku.videoplayer.core.videoview.IVideoParams;
 import tv.danmaku.videoplayer.core.videoview.IVideoView;
+
+import mybl.BiliFilter;
 
 
 /* JADX INFO: Access modifiers changed from: package-private */
@@ -502,8 +505,19 @@ public class MediaPlayerContext implements AudioManager.OnAudioFocusChangeListen
             baseVideoView.setCodecConfig(getPlayerConfig());
         }
         setVideoViewListeners(baseVideoView, true);
-        // On-demand and bangumi playback always render into a SurfaceView.
-        baseVideoView.createVideoView(this.mContext, IVideoView.VIDEO_VIEW_SURFACE_VIEW);
+        // Honor the user's renderer preference (default 1 = SurfaceView). Unlike the old
+        // first_created workaround, the first video is not silently forced into TextureView.
+        int voutViewType = BiliFilter.prefer_videoview;
+        if (voutViewType != 2) {
+            int viewType = (voutViewType == 3 && BuildHelper.isApi16_JellyBeanOrLater())
+                    ? IVideoView.VIDEO_VIEW_GLES_VIEW : IVideoView.VIDEO_VIEW_SURFACE_VIEW;
+            View createdView = baseVideoView.createVideoView(this.mContext, viewType);
+            if (createdView != null) {
+                createdView.setLayoutParams(getLayoutParams(this.mVideoViewParent));
+            }
+        } else {
+            baseVideoView.createVideoView(this.mContext, IVideoView.VIDEO_VIEW_TEXTURE_VIEW);
+        }
         baseVideoView.setOnVideoSizeChangedListener(this.mVideoSizeChangedListener);
         return baseVideoView;
     }

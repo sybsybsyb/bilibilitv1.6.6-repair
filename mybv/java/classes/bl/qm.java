@@ -218,9 +218,6 @@ public class qm extends py {
             if (source == null) {
                 continue;
             }
-            if (index == 0) {
-                mybl.RuntimeDiag.durl(format, chosenKey.intValue(), codecId, source.optString("url"));
-            }
             JSONObject segment = new JSONObject();
             segment.put("url", source.optString("url"));
             segment.put("bytes", source.optInt("size"));
@@ -258,6 +255,7 @@ public class qm extends py {
         JSONObject result = new JSONObject();
         result.put("vod_index", vodIndex);
         result.put("resolved_index", resolvedIndex);
+        result.put("quality", chosenKey.intValue());
         return a(result);
     }
 

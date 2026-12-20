@@ -137,8 +137,6 @@
     :catch_0
     move-exception p1
 
-    invoke-static {p1}, Lmybl/RuntimeDiag;->caught(Ljava/lang/Throwable;)V
-
     const-string p2, "AndroidCommander"
 
     .line 57

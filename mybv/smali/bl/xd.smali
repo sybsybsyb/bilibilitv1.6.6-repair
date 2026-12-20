@@ -195,14 +195,18 @@
     packed-switch v1, :pswitch_data_0
 
     .line 79
-    sget-object v1, Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;->ANDROID_PLAYER:Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;
+    sget-object v1, Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;->IJK_PLAYER:Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;
 
     iput-object v1, v0, Lcom/bilibili/lib/media/resource/PlayerCodecConfig;->a:Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;
 
-    .line 82
-    const/4 v1, 0x4
+    .line 80
+    iput-boolean v2, v0, Lcom/bilibili/lib/media/resource/PlayerCodecConfig;->c:Z
 
-    invoke-direct {p0, v1, v1}, Lbl/xd;->a(II)V
+    .line 81
+    iput-boolean v2, p2, Lcom/bilibili/tv/player/basic/context/VideoViewParams;->mCodecIJKMediaCodec:Z
+
+    .line 82
+    invoke-direct {p0, v2, v2}, Lbl/xd;->a(II)V
 
     goto :goto_0
 
@@ -221,11 +225,11 @@
 
     .line 73
     :pswitch_1
-    sget-object p2, Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;->ANDROID_PLAYER:Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;
+    sget-object p2, Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;->IJK_PLAYER:Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;
 
     iput-object p2, v0, Lcom/bilibili/lib/media/resource/PlayerCodecConfig;->a:Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;
 
-    const/4 p2, 0x4
+    const/4 p2, 0x2
 
     .line 74
     invoke-direct {p0, p2, p2}, Lbl/xd;->a(II)V
@@ -266,6 +270,18 @@
 
     .line 91
     :cond_2
+    iget-object p1, v0, Lcom/bilibili/lib/media/resource/PlayerCodecConfig;->a:Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;
+
+    sget-object p2, Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;->ANDROID_PLAYER:Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;
+
+    if-ne p1, p2, :cond_3
+
+    .line 93
+    sget-object p1, Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;->IJK_PLAYER:Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;
+
+    iput-object p1, v0, Lcom/bilibili/lib/media/resource/PlayerCodecConfig;->a:Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;
+
+    :cond_3
     :goto_1
     return-object v0
 
@@ -299,8 +315,6 @@
     invoke-direct {p0, p1, p2}, Lbl/xd;->b(Landroid/content/Context;Lcom/bilibili/tv/player/basic/context/VideoViewParams;)Lcom/bilibili/lib/media/resource/PlayerCodecConfig;
 
     move-result-object p1
-
-    invoke-static {p1, p2}, Lmybl/RuntimeDiag;->codecInitial(Ljava/lang/Object;Ljava/lang/Object;)V
 
     return-object p1
 .end method
@@ -431,10 +445,8 @@
     .line 120
     iput-boolean p1, p2, Lcom/bilibili/lib/media/resource/PlayerCodecConfig;->b:Z
 
-:cond_5
-:goto_2
-    invoke-static {p2}, Lmybl/RuntimeDiag;->codecFallback(Ljava/lang/Object;)V
-
+    :cond_5
+    :goto_2
     return-object p2
 
     .line 101

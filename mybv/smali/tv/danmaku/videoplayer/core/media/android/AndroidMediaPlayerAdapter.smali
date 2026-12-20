@@ -85,8 +85,6 @@
 :goto_0
     iput-object p1, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayerAdapter;->mMediaPlayer:Ltv/danmaku/ijk/media/player/IMediaPlayer;
 
-    invoke-static {p1}, Lmybl/RuntimeDiag;->androidAdapter(Ljava/lang/Object;)V
-
     return-object p1
 .end method
 

@@ -422,8 +422,6 @@
 .method public onError(Landroid/media/MediaPlayer;II)Z
     .locals 0
 
-    invoke-static {p2, p3}, Lmybl/RuntimeDiag;->androidError(II)V
-
     .line 349
     invoke-virtual {p0, p2, p3}, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->notifyOnError(II)Z
 
@@ -434,8 +432,6 @@
 
 .method public onInfo(Landroid/media/MediaPlayer;II)Z
     .locals 2
-
-    invoke-static {p2, p3}, Lmybl/RuntimeDiag;->androidInfo(II)V
 
     .line 354
     invoke-static {}, Landroid/os/SystemClock;->elapsedRealtime()J
@@ -451,8 +447,6 @@
 
 .method public onPrepared(Landroid/media/MediaPlayer;)V
     .locals 0
-
-    invoke-static {p0}, Lmybl/RuntimeDiag;->androidPrepared(Ljava/lang/Object;)V
 
     const/4 p1, 0x1
 
@@ -734,8 +728,6 @@
         }
     .end annotation
 
-    invoke-static {p2}, Lmybl/RuntimeDiag;->androidUrl(Ljava/lang/Object;)V
-
     .line 200
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mExtraListener:Ltv/danmaku/videoplayer/core/videoview/IVideoView$OnExtraInfoListener;
 
@@ -833,25 +825,11 @@
 
     invoke-virtual {v1, v2, v3}, Ljava/util/HashMap;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
 
-    const-string v2, "User-Agent=Bilibili Freedoooooom/MarkII; Referer=https://www.bilibili.com; Origin=https://www.bilibili.com"
-
-    invoke-static {v2}, Lmybl/RuntimeDiag;->androidHeaders(Ljava/lang/String;)V
-
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mMediaPlayer:Landroid/media/MediaPlayer;
 
-    :try_start_diag_uri
     invoke-virtual {v0, p1, p2, v1}, Landroid/media/MediaPlayer;->setDataSource(Landroid/content/Context;Landroid/net/Uri;Ljava/util/Map;)V
-    :try_end_diag_uri
 
     return-void
-
-    .catch Ljava/lang/Throwable; {:try_start_diag_uri .. :try_end_diag_uri} :catch_diag_uri
-
-    :catch_diag_uri
-    move-exception v0
-    const-string v1, "AndroidMediaPlayer.setDataSource(Context,Uri)"
-    invoke-static {v1, v0}, Lmybl/RuntimeDiag;->exception(Ljava/lang/String;Ljava/lang/Throwable;)V
-    throw v0
 .end method
 
 .method public setDataSource(Ljava/lang/String;)V
@@ -863,8 +841,6 @@
             Ljava/lang/IllegalStateException;
         }
 .end annotation
-
-    invoke-static {p1}, Lmybl/RuntimeDiag;->androidUrl(Ljava/lang/String;)V
 
     .line 217
     invoke-static {p1}, Landroid/text/TextUtils;->isEmpty(Ljava/lang/CharSequence;)Z
@@ -1134,8 +1110,6 @@
 
 .method public setSurface(Landroid/view/Surface;)V
     .locals 2
-
-    invoke-static {p1}, Lmybl/RuntimeDiag;->androidSetSurface(Ljava/lang/Object;)V
 
     .line 275
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/media/android/AndroidMediaPlayer;->mInitLock:Ljava/lang/Object;

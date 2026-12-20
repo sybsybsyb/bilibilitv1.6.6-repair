@@ -244,6 +244,9 @@ public final class DashCompat {
                         }
                         companion.prepared = true;
                         try {
+                            DashTrace.log("audio_prepared videoPos=" + videoPosition(companion)
+                                    + " audioDur=" + mp.getDuration() + " pending=" + companion.pendingSeekMs
+                                    + " want=" + companion.wantStart + " seeking=" + companion.seeking);
                             mp.setVolume(companion.leftVolume, companion.rightVolume);
                             if (companion.pendingSeekMs >= 0L) {
                                 mp.seekTo((int) companion.pendingSeekMs);
@@ -283,6 +286,7 @@ public final class DashCompat {
      */
     public static Uri prepare(Object owner, Context context, Object videoParams) {
         try {
+            DashTrace.init(context);
             Object resource = field(videoParams, "mMediaResource");
             Object dashValue = field(resource, "dash");
             if (!(dashValue instanceof JSONObject)) {
@@ -299,6 +303,7 @@ public final class DashCompat {
                 dashDurationMs = dash.optLong("duration", 0L) * 1000L;
             } catch (Throwable ignored) {
             }
+            DashTrace.log("prepare dashDurationMs=" + dashDurationMs + " hasVideo=" + !videoUrl.isEmpty());
             MediaPlayer videoPlayer = null;
             Object nativeVideo = field(owner, "mMediaPlayer");
             if (nativeVideo instanceof MediaPlayer) {
@@ -327,6 +332,17 @@ public final class DashCompat {
         try {
             int position = c.video.getCurrentPosition();
             return position < 0 ? -1L : position;
+        } catch (Throwable ignored) {
+            return -1L;
+        }
+    }
+
+    private static long safeAudioPosition(Companion c) {
+        if (c == null || c.audio == null) {
+            return -1L;
+        }
+        try {
+            return c.audio.getCurrentPosition();
         } catch (Throwable ignored) {
             return -1L;
         }
@@ -380,6 +396,7 @@ public final class DashCompat {
                     // paused forever; adopt the actual video position and resume the servo.
                     c.seeking = false;
                     long actual = videoPosition(c);
+                    DashTrace.log("seek_timeout target=" + c.seekTargetMs + " actual=" + actual);
                     if (actual >= 0L) {
                         c.lastKnownPositionMs = actual;
                         c.clockBasePositionMs = actual;
@@ -431,6 +448,7 @@ public final class DashCompat {
                         if (Math.abs(drift) >= RESYNC_THRESHOLD_MS
                                 && (now - c.lastForcedSeekRealtimeMs) >= 1500L) {
                             c.lastForcedSeekRealtimeMs = now;
+                            DashTrace.log("resync video=" + videoPos + " audio=" + audioPos + " drift=" + drift);
                             c.audio.seekTo((int) Math.max(0L, videoPos));
                         }
                     }
@@ -444,7 +462,11 @@ public final class DashCompat {
     /** Total duration supplied by DASH metadata when the platform reports an invalid value. */
     public static long getDurationMs(Object owner) {
         Companion c = companion(owner);
-        return c == null ? 0L : c.dashDurationMs;
+        if (c == null) {
+            return 0L;
+        }
+        DashTrace.log("duration_fallback dashDurationMs=" + c.dashDurationMs + " videoRaw=" + videoPosition(c));
+        return c.dashDurationMs;
     }
 
     /** Monotonic fallback clock for progress display if the platform stops reporting position. */
@@ -476,6 +498,14 @@ public final class DashCompat {
             c.clockBasePositionMs = c.lastKnownPositionMs;
             c.clockBaseRealtimeMs = now;
             c.clockRunning = true;
+            long startVideoPos = videoPosition(c);
+            long startAudioPos = -1L;
+            try {
+                startAudioPos = c.audio.getCurrentPosition();
+            } catch (Throwable ignored) {
+            }
+            DashTrace.log("video_start videoPos=" + startVideoPos + " audioPos=" + startAudioPos
+                    + " prepared=" + c.prepared + " seeking=" + c.seeking + " lastKnown=" + c.lastKnownPositionMs);
             if (c.prepared && !c.seeking) {
                 try {
                     long videoPos = videoPosition(c);
@@ -502,6 +532,8 @@ public final class DashCompat {
             c.lastKnownPositionMs = clockPositionLocked(c);
             c.clockRunning = false;
             stopSync(c);
+            DashTrace.log("video_pause videoPos=" + videoPosition(c) + " clockLast=" + c.lastKnownPositionMs
+                    + " prepared=" + c.prepared);
             if (!c.released && c.prepared) {
                 try {
                     if (c.audio.isPlaying()) {
@@ -525,6 +557,7 @@ public final class DashCompat {
             c.clockBasePositionMs = 0L;
             c.clockRunning = false;
             stopSync(c);
+            DashTrace.log("video_stop videoPos=" + videoPosition(c));
             if (!c.released && c.prepared) {
                 try {
                     if (c.audio.isPlaying()) {
@@ -559,6 +592,13 @@ public final class DashCompat {
             c.seeking = true;
             c.seekTargetMs = target;
             c.seekRequestedRealtimeMs = SystemClock.elapsedRealtime();
+            long beforeAudio = -1L;
+            try {
+                beforeAudio = c.audio.getCurrentPosition();
+            } catch (Throwable ignored) {
+            }
+            DashTrace.log("seek_request target=" + target + " videoBefore=" + videoPosition(c)
+                    + " audioBefore=" + beforeAudio + " prepared=" + c.prepared + " want=" + c.wantStart);
             // Do not seek audio independently while video is locating its new sync sample.
             // onVideoSeekComplete will align AAC to the actual video landing position.
             if (c.prepared) {
@@ -602,6 +642,7 @@ public final class DashCompat {
             c.lastKnownPositionMs = c.dashDurationMs > 0L ? c.dashDurationMs : clockPositionLocked(c);
             c.clockRunning = false;
             stopSync(c);
+            DashTrace.log("video_completed videoPos=" + videoPosition(c) + " audioPos=" + safeAudioPosition(c));
             if (!c.released && c.prepared) {
                 try {
                     if (c.audio.isPlaying()) {
@@ -625,6 +666,14 @@ public final class DashCompat {
             c.seeking = false;
             long videoPos = videoPosition(c);
             long actualPos = videoPos >= 0L ? videoPos : c.seekTargetMs;
+            long audioNow = -1L;
+            try {
+                audioNow = c.audio.getCurrentPosition();
+            } catch (Throwable ignored) {
+            }
+            DashTrace.log("seek_complete requested=" + c.seekTargetMs + " videoActual=" + videoPos
+                    + " audioBeforeRealign=" + audioNow + " want=" + c.wantStart
+                    + " elapsed=" + (SystemClock.elapsedRealtime() - c.seekRequestedRealtimeMs));
             c.lastKnownPositionMs = actualPos;
             c.clockBasePositionMs = actualPos;
             c.clockBaseRealtimeMs = SystemClock.elapsedRealtime();

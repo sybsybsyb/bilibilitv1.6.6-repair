@@ -57,28 +57,26 @@ public class ql implements IMediaResolver {
     private MediaResource a(Context context, ResolveMediaResourceParams resolveMediaResourceParams, ps psVar, pu puVar, ResolveResourceExtra resolveResourceExtra, boolean z) throws ResolveException {
         a(resolveMediaResourceParams);
         int a2 = a(resolveMediaResourceParams, psVar);
-        ResolveException html5Error;
-        try {
-            // HTML5 progressive streams expose 1080P; the Android/TV profile is capped at 720P.
-            return a(context, resolveMediaResourceParams, psVar, puVar, resolveResourceExtra, a2, "html5");
-        } catch (ResolveException e) {
-            html5Error = e;
-        }
-        // The TV API signature/appkey is not accepted by every HTML5 playurl deployment.
-        // Retry the same HTML5 profile as a plain web request (still carrying access_key),
-        // which returns the 1080P progressive durl without the TV-only credentials.
+        // Primary path: web-compatible HTML5 progressive request. This exposes 1080P mp4;
+        // the Android/TV profile is capped at quality 64 (720P).
         ResolveException cleanHtml5Error;
         try {
             return aHtml5Lite(context, resolveMediaResourceParams, puVar, a2);
         } catch (ResolveException e) {
             cleanHtml5Error = e;
         }
+        ResolveException html5Error = null;
+        try {
+            return a(context, resolveMediaResourceParams, psVar, puVar, resolveResourceExtra, a2, "html5");
+        } catch (ResolveException e) {
+            html5Error = e;
+        }
         // Never regress playback when a video/account cannot use the HTML5 profile.
         String fallbackPlatform = psVar.d();
         if (fallbackPlatform != null && !fallbackPlatform.equals("html5")) {
             return a(context, resolveMediaResourceParams, psVar, puVar, resolveResourceExtra, a2, fallbackPlatform);
         }
-        throw cleanHtml5Error != null ? cleanHtml5Error : html5Error;
+        throw html5Error != null ? html5Error : cleanHtml5Error;
     }
 
     @NonNull

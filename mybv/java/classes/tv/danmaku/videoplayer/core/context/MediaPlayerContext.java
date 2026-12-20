@@ -12,7 +12,6 @@ import android.widget.FrameLayout;
 import android.widget.RelativeLayout;
 import tv.danmaku.android.log.BLog;
 import tv.danmaku.ijk.media.player.IMediaPlayer;
-import tv.danmaku.videoplayer.core.android.utils.BuildHelper;
 import tv.danmaku.videoplayer.core.media.IMediaPlayerFactory;
 import tv.danmaku.videoplayer.core.media.MediaInfoHolder;
 import tv.danmaku.videoplayer.core.media.MediaPlayerFactory;
@@ -23,7 +22,6 @@ import tv.danmaku.videoplayer.core.videoview.BaseVideoView;
 import tv.danmaku.videoplayer.core.videoview.IVideoParams;
 import tv.danmaku.videoplayer.core.videoview.IVideoView;
 
-import mybl.BiliFilter;
 
 /* JADX INFO: Access modifiers changed from: package-private */
 /* compiled from: BL */
@@ -491,14 +489,6 @@ public class MediaPlayerContext implements AudioManager.OnAudioFocusChangeListen
         return layoutParams2;
     }
 
-    /* JADX WARN: Code restructure failed: missing block: B:11:0x0038, code lost:
-    
-        if (tv.danmaku.videoplayer.core.android.utils.BuildHelper.isApi16_JellyBeanOrLater() != false) goto L18;
-     */
-    /* JADX WARN: Removed duplicated region for block: B:17:0x004c  */
-    /*
-        Code decompiled incorrectly, please refer to instructions dump.
-    */
     private IVideoView getVideoViewInstance() {
         IVideoView baseVideoView;
         if (this.mVideoView != null) {
@@ -508,20 +498,9 @@ public class MediaPlayerContext implements AudioManager.OnAudioFocusChangeListen
             baseVideoView.setCodecConfig(getPlayerConfig());
         }
         setVideoViewListeners(baseVideoView, true);
-        IVideoParams iVideoParams = this.mVideoParams;
-        if(BiliFilter.prefer_videoview!=2) {//if (iVideoParams != null) {
-            //int voutViewType = iVideoParams.getVoutViewType();
-            int voutViewType = BiliFilter.prefer_videoview;
-            View createVideoView = baseVideoView.createVideoView(this.mContext, (voutViewType != 1 && voutViewType == 3 && BuildHelper.isApi16_JellyBeanOrLater()) ? 3 : 1);
-            if (createVideoView != null) {
-                createVideoView.setLayoutParams(getLayoutParams(this.mVideoViewParent));
-            }
-            baseVideoView.setOnVideoSizeChangedListener(this.mVideoSizeChangedListener);
-        } else {
-            if (baseVideoView.createVideoView(this.mContext, 2) != null) {
-            }
-            baseVideoView.setOnVideoSizeChangedListener(this.mVideoSizeChangedListener);
-        }
+        // On-demand and bangumi playback always render into a SurfaceView.
+        baseVideoView.createVideoView(this.mContext, IVideoView.VIDEO_VIEW_SURFACE_VIEW);
+        baseVideoView.setOnVideoSizeChangedListener(this.mVideoSizeChangedListener);
         return baseVideoView;
     }
 

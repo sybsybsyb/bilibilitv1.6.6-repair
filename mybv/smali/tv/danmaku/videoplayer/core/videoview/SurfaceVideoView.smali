@@ -94,7 +94,7 @@
 .end method
 
 .method public initVideoView()V
-    .locals 3
+    .registers 4
 
     .prologue
     const/4 v2, 0x0
@@ -129,26 +129,17 @@
     invoke-interface {v0, v1}, Landroid/view/SurfaceHolder;->addCallback(Landroid/view/SurfaceHolder$Callback;)V
 
     .line 84
-    invoke-virtual {p0}, Ltv/danmaku/videoplayer/core/videoview/SurfaceVideoView;->getHolder()Landroid/view/SurfaceHolder;
-
-    move-result-object v0
-
-    const/4 v1, 0x3
-
-    invoke-interface {v0, v1}, Landroid/view/SurfaceHolder;->setType(I)V
-
-    .line 85
     invoke-virtual {p0, v2}, Ltv/danmaku/videoplayer/core/videoview/SurfaceVideoView;->setFocusable(Z)V
 
-    .line 86
+    .line 85
     invoke-virtual {p0, v2}, Ltv/danmaku/videoplayer/core/videoview/SurfaceVideoView;->setFocusableInTouchMode(Z)V
 
-    .line 87
+    .line 86
     iget-object v0, p0, Ltv/danmaku/videoplayer/core/videoview/SurfaceVideoView;->mProxy:Ltv/danmaku/videoplayer/core/videoview/IVideoViewProxy;
 
     invoke-interface {v0}, Ltv/danmaku/videoplayer/core/videoview/IVideoViewProxy;->onInitVideoView()V
 
-    .line 88
+    .line 87
     return-void
 .end method
 

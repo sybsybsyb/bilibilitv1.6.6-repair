@@ -81,7 +81,6 @@ public class SurfaceVideoView extends SurfaceView implements IVideoViewControlle
         }
         setKeepScreenOn(true);
         getHolder().addCallback(this.mSHCallback);
-        getHolder().setType(3);
         setFocusable(false);
         setFocusableInTouchMode(false);
         this.mProxy.onInitVideoView();

@@ -229,6 +229,10 @@
 
     iput-object p2, v0, Lcom/bilibili/lib/media/resource/PlayerCodecConfig;->a:Lcom/bilibili/lib/media/resource/PlayerCodecConfig$Player;
 
+    const/4 p2, 0x1
+
+    iput-boolean p2, v0, Lcom/bilibili/lib/media/resource/PlayerCodecConfig;->c:Z
+
     const/4 p2, 0x2
 
     .line 74

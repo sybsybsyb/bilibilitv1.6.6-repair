@@ -383,7 +383,7 @@ public class DanmakuPlayerDFM implements IDanmakuPlayer {
         }
         this.mDanmakuShownCount = 0;
         this.mAnimationTicker.startTicker();
-        int max = Math.max(40, Math.min(100, this.mDanmakuParams.getDanmakuMaxOnScreen()));
+        int max = Math.max(20, Math.min(100, this.mDanmakuParams.getDanmakuMaxOnScreen()));
         Typeface typeface = null;
         if (this.mDanmakuParams.isRealTimeDanmaku()) {
             this.mParser = new LiveDanmakuParser(this.mDanmakuDocument, this.mInitWidth, this.mPortraitPlayingEnable);

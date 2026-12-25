@@ -82,10 +82,6 @@ public final class MainActivity extends BaseActivity {
     private final SimpleDateFormat g = new SimpleDateFormat("HH:mm", Locale.getDefault());
     private Runnable h;
     private b i;
-    private Handler accountRefreshHandler;
-    private Runnable accountRefreshRunnable;
-    private Runnable delayedUpgradeRunnable;
-    private volatile boolean destroyed;
 
     @Override // com.bilibili.tv.ui.base.BaseActivity
     public int g() {
@@ -207,7 +203,7 @@ public final class MainActivity extends BaseActivity {
         }
         FixedViewPager fixedViewPager2 = this.f;
         if (fixedViewPager2 != null) {
-            fixedViewPager2.setOffscreenPageLimit(1);
+            fixedViewPager2.setOffscreenPageLimit(4);
         }
         FixedViewPager fixedViewPager3 = this.f;
         if (fixedViewPager3 != null) {
@@ -221,11 +217,9 @@ public final class MainActivity extends BaseActivity {
         if (!a2.c()) {
             lr.a(MainApplication.a(), (int) R.string.network_unavailable);
         }
-        this.delayedUpgradeRunnable = new i();
-        lv.a(0).postDelayed(this.delayedUpgradeRunnable, 1000L);
-        this.accountRefreshHandler = new Handler();
-        this.accountRefreshRunnable = new k(this.accountRefreshHandler);
-        this.accountRefreshHandler.post(this.accountRefreshRunnable);
+        lv.a(0).postDelayed(new i(), 1000L);
+        Handler handler = new Handler();
+        handler.post(new k(handler));
         ace.a.a(mainActivity);
         azo.a.a().i();
         azo.a.a().c();
@@ -390,9 +384,6 @@ public final class MainActivity extends BaseActivity {
 
                                 @Override // java.lang.Runnable
                                 public final void run() {
-                                    if (MainActivity.this.destroyed) {
-                                        return;
-                                    }
                                     adl.a.a((Activity) MainActivity.this);
                                 }
                             });
@@ -408,13 +399,8 @@ public final class MainActivity extends BaseActivity {
 
         @Override // java.lang.Runnable
         public void run() {
-            if (MainActivity.this.destroyed) {
-                return;
-            }
             jb.a((Callable) new a());
-            if (!MainActivity.this.destroyed) {
-                this.b.postDelayed(this, 1800000);
-            }
+            this.b.postDelayed(this, 1800000);
         }
     }
 
@@ -454,20 +440,7 @@ public final class MainActivity extends BaseActivity {
 
     @Override // com.bilibili.tv.ui.base.BaseActivity, android.support.v7.app.AppCompatActivity, android.support.v4.app.FragmentActivity, android.app.Activity
     public void onDestroy() {
-        this.destroyed = true;
         lv.a(0).removeCallbacks(this.h);
-        if (this.delayedUpgradeRunnable != null) {
-            lv.a(0).removeCallbacks(this.delayedUpgradeRunnable);
-            this.delayedUpgradeRunnable = null;
-        }
-        if (this.accountRefreshHandler != null) {
-            if (this.accountRefreshRunnable != null) {
-                this.accountRefreshHandler.removeCallbacks(this.accountRefreshRunnable);
-                this.accountRefreshRunnable = null;
-            }
-            this.accountRefreshHandler.removeCallbacksAndMessages(null);
-            this.accountRefreshHandler = null;
-        }
         ace.a.c();
         azo.a.a().i();
         azo.a.a().d();

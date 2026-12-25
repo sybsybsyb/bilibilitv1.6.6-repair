@@ -1130,8 +1130,6 @@
     invoke-virtual {v6, v5, v3, v4}, Ltv/danmaku/ijk/media/player/IjkMediaPlayer;->setOption(ILjava/lang/String;Ljava/lang/String;)V
 
     .line 324
-    const/4 v5, 0x0
-
     invoke-virtual {v6, v5}, Ltv/danmaku/ijk/media/player/IjkMediaPlayer;->setLogEnabled(Z)V
 
     .line 326

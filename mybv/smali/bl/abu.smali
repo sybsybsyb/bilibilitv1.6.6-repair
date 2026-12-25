@@ -44,7 +44,7 @@
 
     const/4 v1, 0x0
 
-    const/4 v2, 0x6
+    const/4 v2, 0x3
 
     const/4 v3, 0x6
 
@@ -95,7 +95,7 @@
 
     move-result-object p0
 
-    const/4 v0, 0x6
+    const/4 v0, 0x4
 
     .line 50
     invoke-virtual {p0, v0}, Lbl/bls$a;->c(I)Lbl/bls$a;
